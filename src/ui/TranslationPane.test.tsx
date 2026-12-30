@@ -210,6 +210,11 @@ describe('TranslationPane', () => {
   it.each([
     ['connection error', 'connectionError', '推論先に接続できません'],
     ['auth error', 'authError', 'API キーが認証されませんでした'],
+    [
+      'rate limit error',
+      'rateLimitError',
+      '推論先が混み合っているか、利用制限に達しています',
+    ],
     ['translation error', 'translationError', '翻訳を完了できませんでした'],
   ] as const)('%s offers a retry action', async (_label, status, message) => {
     const user = userEvent.setup()
@@ -231,6 +236,14 @@ describe('TranslationPane', () => {
 
     await user.click(screen.getByRole('button', { name: '再試行' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the user to wait before retrying when rate limited', () => {
+    renderTranslation({ translationStatus: 'rateLimitError' })
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'しばらく待って再試行してください',
+    )
   })
 
   it('shows the supplied over-limit value without a retry or stale translation', () => {

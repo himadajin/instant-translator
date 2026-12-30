@@ -33,6 +33,7 @@ export type TranslationStatus =
   | 'done'
   | 'connectionError'
   | 'authError'
+  | 'rateLimitError'
   | 'translationError'
   | 'overLimit'
 

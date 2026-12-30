@@ -1128,6 +1128,40 @@ describe('Session', () => {
     session.dispose()
   })
 
+  it('marks rate limiting distinctly, keeps the source and connection status, and completes on retry', async () => {
+    let limited = true
+    const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === MODELS_URL) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 })
+      }
+      if (limited) {
+        return new Response('busy', { status: 429 })
+      }
+      const stream = createStream()
+      stream.push('Hello')
+      stream.done()
+      return stream.response()
+    })
+    const session = createSession({
+      fetch: fetchFn,
+      storage: storageWithProfile(),
+    })
+    await flush()
+    session.setSource(japaneseSource)
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    await flush()
+    expect(session.getSnapshot().translationStatus).toBe('rate-limited')
+    expect(session.getSnapshot().connectionStatus).toBe('ready')
+    expect(session.getSnapshot().source).toBe(japaneseSource)
+
+    limited = false
+    session.retry()
+    await flush()
+    expect(session.getSnapshot().translationStatus).toBe('complete')
+    expect(session.getSnapshot().translation).toBe('Hello')
+    session.dispose()
+  })
+
   it('updates and deletes profiles, keeping at least one and reselecting after deletion', async () => {
     const storage = storageWithProfile()
     const calls: string[] = []

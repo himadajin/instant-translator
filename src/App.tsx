@@ -44,6 +44,8 @@ function mapTranslationStatus(snapshot: SessionSnapshot): UiTranslationStatus {
       return 'connectionError'
     case 'auth-failed':
       return 'authError'
+    case 'rate-limited':
+      return 'rateLimitError'
     case 'translation-failed':
       return 'translationError'
   }
