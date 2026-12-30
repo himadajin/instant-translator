@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createSession } from './translation'
 import type { Session, SessionSnapshot } from './translation'
-import { INPUT_LIMIT, INPUT_WARN_AT } from './translation'
+import { DEFAULT_MODEL, INPUT_LIMIT, INPUT_WARN_AT } from './translation'
 import { Workspace } from './ui'
 import type { TranslationStatus as UiTranslationStatus } from './ui'
 
@@ -17,8 +17,8 @@ const INITIAL_SNAPSHOT: SessionSnapshot = {
   connectionStatus: 'checking',
   sourceLength: 0,
   overLimit: false,
-  profiles: [],
-  selectedProfileId: null,
+  apiKey: '',
+  modelId: DEFAULT_MODEL.id,
   canRestoreCleared: false,
 }
 
@@ -62,8 +62,8 @@ function toWorkspaceView(snapshot: SessionSnapshot) {
 
   return {
     connectionStatus: snapshot.connectionStatus,
-    profiles: snapshot.profiles,
-    selectedProfileId: snapshot.selectedProfileId,
+    apiKey: snapshot.apiKey,
+    modelId: snapshot.modelId,
     sourceText: snapshot.source,
     sourceLength: snapshot.sourceLength,
     overLimit: snapshot.overLimit,
@@ -101,12 +101,8 @@ export default function App() {
   return (
     <Workspace
       {...view}
-      onProfileSelect={(id) => sessionRef.current?.selectProfile(id)}
-      onProfileAdd={(draft) => sessionRef.current?.addProfile(draft)}
-      onProfileUpdate={(id, draft) =>
-        sessionRef.current?.updateProfile(id, draft)
-      }
-      onProfileDelete={(id) => sessionRef.current?.deleteProfile(id)}
+      onApiKeySave={(apiKey) => sessionRef.current?.setApiKey(apiKey)}
+      onModelSelect={(id) => sessionRef.current?.selectModel(id)}
       onSourceTextChange={(text) => sessionRef.current?.setSource(text)}
       onClear={() => sessionRef.current?.clear()}
       onRestoreCleared={() => sessionRef.current?.restoreCleared()}

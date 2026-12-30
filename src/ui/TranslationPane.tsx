@@ -13,16 +13,10 @@ import Typography from '@mui/material/Typography'
 import CheckIcon from '@mui/icons-material/Check'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { visuallyHidden } from '@mui/utils'
-import { ProfileSetup } from './ProfileSetup'
+import { ApiKeySetup } from './ApiKeySetup'
 import { TARGET_LANGUAGE_OPTIONS } from './languages'
 import { TONE_OPTIONS } from './types'
-import type {
-  Language,
-  ProfileDraft,
-  SourceLanguage,
-  Tone,
-  TranslationStatus,
-} from './types'
+import type { Language, SourceLanguage, Tone, TranslationStatus } from './types'
 import { BODY_TEXT_SX } from './bodyText'
 
 const COPIED_LABEL_DURATION_MS = 2000
@@ -31,13 +25,13 @@ const COPIED_LABEL_DURATION_MS = 2000
 // token). `pending` and `streaming` share the same text so entering
 // `streaming` does not trigger a second "started" announcement.
 const STATUS_ANNOUNCEMENT: Partial<Record<TranslationStatus, string>> = {
-  setupRequired: '推論先の設定が必要です',
+  setupRequired: 'API キーの設定が必要です',
   pending: '翻訳を開始しました',
   streaming: '翻訳を開始しました',
   done: '翻訳が完了しました',
-  connectionError: '推論先に接続できません',
+  connectionError: 'OpenRouter に接続できません',
   authError: 'API キーが認証されませんでした',
-  rateLimitError: '推論先が混み合っているか、利用制限に達しています',
+  rateLimitError: 'OpenRouter が混み合っているか、利用制限に達しています',
   translationError: '翻訳を完了できませんでした',
   overLimit: '原文が上限を超えています',
 }
@@ -71,7 +65,7 @@ export function TranslationPane({
   onToneChange: (tone: Tone) => void
   onCopy: () => void | Promise<void>
   onRetry: () => void
-  onSetup: (draft: ProfileDraft) => void
+  onSetup: () => void
 }) {
   const [isCopied, setIsCopied] = useState(false)
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -240,7 +234,7 @@ function renderBody({
   previousTranslatedText?: string
   inputLimit: number
   onRetry: () => void
-  onSetup: (draft: ProfileDraft) => void
+  onSetup: () => void
 }) {
   const retryAction = (
     <Button color="inherit" size="small" onClick={onRetry}>
@@ -260,7 +254,7 @@ function renderBody({
 
   switch (translationStatus) {
     case 'setupRequired':
-      return <ProfileSetup onSelect={onSetup} />
+      return <ApiKeySetup onSetup={onSetup} />
     case 'idle':
       return placeholder
     case 'pending':
@@ -281,19 +275,20 @@ function renderBody({
     case 'connectionError':
       return (
         <Alert severity="error" action={retryAction}>
-          推論先に接続できません
+          OpenRouter に接続できません
         </Alert>
       )
     case 'authError':
       return (
         <Alert severity="error" action={retryAction}>
-          API キーが認証されませんでした。プロファイル設定を確認してください
+          API キーが認証されませんでした。設定を確認してください
         </Alert>
       )
     case 'rateLimitError':
       return (
         <Alert severity="error" action={retryAction}>
-          推論先が混み合っているか、利用制限に達しています。しばらく待って再試行してください
+          OpenRouter
+          が混み合っているか、利用制限に達しています。しばらく待って再試行してください
         </Alert>
       )
     case 'translationError':

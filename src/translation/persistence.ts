@@ -1,6 +1,6 @@
-import { PROFILES_STORAGE_KEY, STORAGE_KEY } from './constants'
-import type { Profile, ProfileState } from './profiles'
-import type { KeyValueStorage, WorkState } from './types'
+import { SETTINGS_STORAGE_KEY, STORAGE_KEY } from './constants'
+import { DEFAULT_MODEL, findModel } from './models'
+import type { KeyValueStorage, Settings, WorkState } from './types'
 
 export function createPersistence(storage: KeyValueStorage) {
   return {
@@ -24,62 +24,30 @@ export function createPersistence(storage: KeyValueStorage) {
       storage.setItem(STORAGE_KEY, JSON.stringify(state))
     },
 
-    loadProfiles(): ProfileState | null {
-      const raw = storage.getItem(PROFILES_STORAGE_KEY)
-      if (raw === null) {
-        return null
-      }
-      try {
-        const parsed: unknown = JSON.parse(raw)
-        if (!isProfileState(parsed)) {
-          return null
-        }
-        return parsed
-      } catch {
-        return null
+    loadSettings(): Settings {
+      const saved = parseRecord(storage.getItem(SETTINGS_STORAGE_KEY))
+      return {
+        apiKey: typeof saved.apiKey === 'string' ? saved.apiKey : '',
+        // The saved model may have been dropped from the supported models.
+        modelId: (findModel(saved.modelId) ?? DEFAULT_MODEL).id,
       }
     },
 
-    saveProfiles(state: ProfileState): void {
-      storage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(state))
+    saveSettings(settings: Settings): void {
+      storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
     },
   }
 }
 
-function isProfileState(value: unknown): value is ProfileState {
-  if (typeof value !== 'object' || value === null) {
-    return false
+function parseRecord(raw: string | null): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '{}')
+    return typeof parsed === 'object' && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : {}
+  } catch {
+    return {}
   }
-  const record = value as Record<string, unknown>
-  if (!Array.isArray(record.profiles) || record.profiles.length === 0) {
-    return false
-  }
-  if (!record.profiles.every(isProfile)) {
-    return false
-  }
-  const profiles = record.profiles as Profile[]
-  return (
-    typeof record.selectedId === 'string' &&
-    profiles.some((profile) => profile.id === record.selectedId)
-  )
-}
-
-function isProfile(value: unknown): value is Profile {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-  const record = value as Record<string, unknown>
-  return (
-    typeof record.id === 'string' &&
-    record.id.length > 0 &&
-    typeof record.name === 'string' &&
-    typeof record.baseUrl === 'string' &&
-    typeof record.apiKey === 'string' &&
-    typeof record.model === 'string' &&
-    typeof record.parameters === 'object' &&
-    record.parameters !== null &&
-    !Array.isArray(record.parameters)
-  )
 }
 
 function isWorkState(value: unknown): value is WorkState {

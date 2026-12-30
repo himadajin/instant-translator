@@ -10,7 +10,7 @@
 - 配信の設定は `wrangler.jsonc`、HTTP ヘッダーは `public/_headers` を正本とする。
 - 公開 URL は `https://translate.himadajin.com` の一つだけとする。
   `workers.dev` の URL とプレビュー URL は無効にする。
-  プロファイルと API キーはオリジンごとにブラウザへ保存されるため、公開 URL を変えると利用者は再入力が必要になる。
+  選択中のモデルと API キーはオリジンごとにブラウザへ保存されるため、公開 URL を変えると利用者は再入力が必要になる。
 - `himadajin.com` の Cloudflare の設定で、`http://` への要求を `https://` へ転送し（Always Use HTTPS）、
   Web Analytics のスクリプトの自動挿入を無効にする。
 - ファイル名にハッシュが付く `/assets/*` は、一年間の `immutable` としてキャッシュさせる。

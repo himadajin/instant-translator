@@ -3,10 +3,10 @@ import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Stack from '@mui/material/Stack'
 import { Header } from './Header'
-import { ProfileSettingsDialog } from './ProfileSettingsDialog'
+import { SettingsDialog } from './SettingsDialog'
 import { SourcePane } from './SourcePane'
 import { TranslationPane } from './TranslationPane'
-import type { ProfileDraft, WorkspaceProps } from './types'
+import type { WorkspaceProps } from './types'
 
 /**
  * The single translation workspace screen. Renders the identity row, the
@@ -18,12 +18,10 @@ import type { ProfileDraft, WorkspaceProps } from './types'
  */
 export function Workspace({
   connectionStatus,
-  profiles,
-  selectedProfileId,
-  onProfileSelect,
-  onProfileAdd,
-  onProfileUpdate,
-  onProfileDelete,
+  apiKey,
+  onApiKeySave,
+  modelId,
+  onModelSelect,
   sourceText,
   sourceLength,
   overLimit,
@@ -48,21 +46,16 @@ export function Workspace({
   onRetry,
 }: WorkspaceProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [setupDraft, setSetupDraft] = useState<ProfileDraft | null>(null)
 
-  const openSettings = (draft: ProfileDraft | null) => {
-    setSetupDraft(draft)
-    setSettingsOpen(true)
-  }
+  const openSettings = () => setSettingsOpen(true)
 
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <Header
         connectionStatus={connectionStatus}
-        profiles={profiles}
-        selectedProfileId={selectedProfileId}
-        onProfileSelect={onProfileSelect}
-        onSettingsOpen={() => openSettings(null)}
+        modelId={modelId}
+        onModelSelect={onModelSelect}
+        onSettingsOpen={openSettings}
       />
       <Container
         maxWidth="lg"
@@ -112,14 +105,11 @@ export function Workspace({
           />
         </Stack>
       </Container>
-      <ProfileSettingsDialog
+      <SettingsDialog
         open={settingsOpen}
-        setupDraft={setupDraft}
+        apiKey={apiKey}
+        onSave={onApiKeySave}
         onClose={() => setSettingsOpen(false)}
-        profiles={profiles}
-        onProfileAdd={onProfileAdd}
-        onProfileUpdate={onProfileUpdate}
-        onProfileDelete={onProfileDelete}
       />
     </Box>
   )

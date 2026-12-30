@@ -12,7 +12,8 @@ import DarkModeIcon from '@mui/icons-material/DarkMode'
 import LightModeIcon from '@mui/icons-material/LightMode'
 import SettingsIcon from '@mui/icons-material/Settings'
 import { useColorScheme } from '@mui/material/styles'
-import type { ConnectionStatus, Profile } from './types'
+import { SUPPORTED_MODELS } from '../translation'
+import type { ConnectionStatus } from './types'
 
 const STATUS_CHIP: Partial<Record<ConnectionStatus, string>> = {
   unavailable: '未接続',
@@ -38,15 +39,13 @@ function ColorModeToggle() {
 
 export function Header({
   connectionStatus,
-  profiles,
-  selectedProfileId,
-  onProfileSelect,
+  modelId,
+  onModelSelect,
   onSettingsOpen,
 }: {
   connectionStatus: ConnectionStatus
-  profiles: readonly Profile[]
-  selectedProfileId: string | null
-  onProfileSelect: (id: string) => void
+  modelId: string
+  onModelSelect: (id: string) => void
   onSettingsOpen: () => void
 }) {
   const statusLabel = STATUS_CHIP[connectionStatus]
@@ -73,28 +72,23 @@ export function Header({
               spacing={1}
               sx={{ alignItems: 'center', minWidth: 0 }}
             >
-              {selectedProfileId !== null && (
-                <FormControl
-                  size="small"
-                  sx={{ minWidth: { xs: 120, sm: 160 }, maxWidth: 240 }}
-                >
-                  <Select
-                    value={selectedProfileId}
-                    inputProps={{ 'aria-label': 'プロファイル' }}
-                    onChange={(event) => onProfileSelect(event.target.value)}
-                  >
-                    {profiles.map((profile) => (
-                      <MenuItem key={profile.id} value={profile.id}>
-                        {profile.name}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              )}
-              <IconButton
-                aria-label="プロファイル設定を開く"
-                onClick={onSettingsOpen}
+              <FormControl
+                size="small"
+                sx={{ minWidth: { xs: 120, sm: 160 }, maxWidth: 240 }}
               >
+                <Select
+                  value={modelId}
+                  inputProps={{ 'aria-label': 'モデル' }}
+                  onChange={(event) => onModelSelect(event.target.value)}
+                >
+                  {SUPPORTED_MODELS.map((model) => (
+                    <MenuItem key={model.id} value={model.id}>
+                      {model.label}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <IconButton aria-label="設定を開く" onClick={onSettingsOpen}>
                 <SettingsIcon />
               </IconButton>
               {statusLabel && (

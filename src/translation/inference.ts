@@ -1,5 +1,7 @@
-import type { Profile } from './profiles'
+import type { SupportedModel } from './models'
 import type { ChatMessage, ConnectionStatus } from './types'
+
+const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 
 export class ConnectionError extends Error {
   readonly kind = 'connection' as const
@@ -38,21 +40,13 @@ export class TranslationError extends Error {
 }
 
 export type Inference = {
-  checkHealth(profile: Profile, signal?: AbortSignal): Promise<ConnectionStatus>
+  checkHealth(apiKey: string, signal?: AbortSignal): Promise<ConnectionStatus>
   translate(
-    profile: Profile,
+    apiKey: string,
+    model: SupportedModel,
     messages: ChatMessage[],
     signal: AbortSignal,
   ): AsyncGenerator<string>
-}
-
-function headersFor(profile: Profile, withBody: boolean): HeadersInit {
-  return {
-    ...(withBody ? { 'Content-Type': 'application/json' } : {}),
-    ...(profile.apiKey !== ''
-      ? { Authorization: `Bearer ${profile.apiKey}` }
-      : {}),
-  }
 }
 
 function isAuthStatus(status: number): boolean {
@@ -61,11 +55,13 @@ function isAuthStatus(status: number): boolean {
 
 export function createInference(fetchFn: typeof fetch = fetch): Inference {
   return {
-    async checkHealth(profile, signal) {
+    // Reads the key's own information: unlike the public model list, this
+    // fails when the key is not valid.
+    async checkHealth(apiKey, signal) {
       try {
-        const response = await fetchFn(`${profile.baseUrl}/models`, {
+        const response = await fetchFn(`${OPENROUTER_BASE_URL}/key`, {
           method: 'GET',
-          headers: headersFor(profile, false),
+          headers: { Authorization: `Bearer ${apiKey}` },
           signal,
         })
         if (response.ok) {
@@ -80,17 +76,20 @@ export function createInference(fetchFn: typeof fetch = fetch): Inference {
       }
     },
 
-    async *translate(profile, messages, signal) {
+    async *translate(apiKey, model, messages, signal) {
       let response: Response
       try {
-        response = await fetchFn(`${profile.baseUrl}/chat/completions`, {
+        response = await fetchFn(`${OPENROUTER_BASE_URL}/chat/completions`, {
           method: 'POST',
-          headers: headersFor(profile, true),
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
           body: JSON.stringify({
-            ...profile.parameters,
+            ...model.parameters,
+            model: model.id,
             messages,
             stream: true,
-            ...(profile.model !== '' ? { model: profile.model } : {}),
           }),
           signal,
         })

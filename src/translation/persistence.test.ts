@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { PROFILES_STORAGE_KEY, STORAGE_KEY } from './constants'
+import { SETTINGS_STORAGE_KEY, STORAGE_KEY } from './constants'
+import { DEFAULT_MODEL, SUPPORTED_MODELS } from './models'
 import { createPersistence } from './persistence'
-import type { ProfileState } from './profiles'
 import type { KeyValueStorage, WorkState } from './types'
 
 function memoryStorage(initial?: Record<string, string>): KeyValueStorage {
@@ -113,63 +113,37 @@ describe('Persistence', () => {
     expect(persistence.load()).toBeNull()
   })
 
-  it('saves and restores profiles under their own key', () => {
+  it('saves and restores settings under their own key', () => {
     const storage = memoryStorage()
     const persistence = createPersistence(storage)
-    const state: ProfileState = {
-      profiles: [
-        {
-          id: 'a',
-          name: 'llama.cpp (ローカル)',
-          baseUrl: 'http://127.0.0.1:8080/v1',
-          apiKey: '',
-          model: '',
-          parameters: { temperature: 0.7 },
-        },
-        {
-          id: 'b',
-          name: 'OpenRouter',
-          baseUrl: 'https://openrouter.ai/api/v1',
-          apiKey: 'or-key',
-          model: 'some/model',
-          parameters: {},
-        },
-      ],
-      selectedId: 'b',
-    }
-    persistence.saveProfiles(state)
-    expect(JSON.parse(storage.getItem(PROFILES_STORAGE_KEY) ?? '')).toEqual(
-      state,
+    const settings = { apiKey: 'or-key', modelId: SUPPORTED_MODELS[1]!.id }
+    persistence.saveSettings(settings)
+    expect(JSON.parse(storage.getItem(SETTINGS_STORAGE_KEY) ?? '')).toEqual(
+      settings,
     )
-    expect(persistence.loadProfiles()).toEqual(state)
+    expect(persistence.loadSettings()).toEqual(settings)
   })
 
-  it('discards invalid profile states instead of migrating them', () => {
+  it('keeps the API key when the saved model is no longer supported', () => {
+    const storage = memoryStorage()
+    storage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ apiKey: 'or-key', modelId: 'dropped/model' }),
+    )
+    expect(createPersistence(storage).loadSettings()).toEqual({
+      apiKey: 'or-key',
+      modelId: DEFAULT_MODEL.id,
+    })
+  })
+
+  it('starts without an API key when nothing valid is saved', () => {
     const storage = memoryStorage()
     const persistence = createPersistence(storage)
-    const cases: unknown[] = [
-      { profiles: [], selectedId: '' },
-      { profiles: [{ id: 'a' }], selectedId: 'a' },
-      {
-        profiles: [
-          {
-            id: 'a',
-            name: 'x',
-            baseUrl: 'http://127.0.0.1:8080/v1',
-            apiKey: '',
-            model: '',
-            parameters: {},
-          },
-        ],
-        selectedId: 'missing',
-      },
-      'not an object',
-    ]
-    for (const state of cases) {
-      storage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(state))
-      expect(persistence.loadProfiles()).toBeNull()
+    const initial = { apiKey: '', modelId: DEFAULT_MODEL.id }
+    expect(persistence.loadSettings()).toEqual(initial)
+    for (const raw of ['not json', 'null', '"text"', '{"apiKey":1}']) {
+      storage.setItem(SETTINGS_STORAGE_KEY, raw)
+      expect(persistence.loadSettings()).toEqual(initial)
     }
-    storage.setItem(PROFILES_STORAGE_KEY, 'not json')
-    expect(persistence.loadProfiles()).toBeNull()
   })
 })
