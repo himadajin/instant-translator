@@ -230,6 +230,64 @@ describe('Inference', () => {
     expect(chunks).toEqual(['Hello'])
   })
 
+  async function translateStream(body: string) {
+    const inference = createInference(
+      vi.fn(async () => new Response(body, { status: 200 })),
+    )
+    const chunks: string[] = []
+    let error: unknown
+    try {
+      for await (const chunk of inference.translate(
+        localProfile,
+        [],
+        new AbortController().signal,
+      )) {
+        chunks.push(chunk)
+      }
+    } catch (caught) {
+      error = caught
+    }
+    return { chunks, error }
+  }
+
+  it('treats a stream that closes without [DONE] as a connection error', async () => {
+    const { chunks, error } = await translateStream(sseChunk('Hello'))
+    expect(chunks).toEqual(['Hello'])
+    expect(error).toBeInstanceOf(ConnectionError)
+  })
+
+  it('accepts a final [DONE] without a trailing newline', async () => {
+    const { chunks, error } = await translateStream(
+      `${sseChunk('Hello')}data: [DONE]`,
+    )
+    expect(chunks).toEqual(['Hello'])
+    expect(error).toBeUndefined()
+  })
+
+  it('completes when the finish reason is stop', async () => {
+    const { chunks, error } = await translateStream(
+      `${sseChunk('Hello')}data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n`,
+    )
+    expect(chunks).toEqual(['Hello'])
+    expect(error).toBeUndefined()
+  })
+
+  it('treats output truncated by the length limit as a translation error', async () => {
+    const { chunks, error } = await translateStream(
+      `${sseChunk('Hel')}data: {"choices":[{"delta":{"content":"lo"},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n`,
+    )
+    expect(chunks).toEqual(['Hel', 'lo'])
+    expect(error).toBeInstanceOf(TranslationError)
+  })
+
+  it('treats an error reported during the stream as a translation error', async () => {
+    const { chunks, error } = await translateStream(
+      `${sseChunk('Hello')}data: {"error":{"code":500,"message":"boom"}}\n\ndata: [DONE]\n\n`,
+    )
+    expect(chunks).toEqual(['Hello'])
+    expect(error).toBeInstanceOf(TranslationError)
+  })
+
   it('treats malformed SSE as a translation error', async () => {
     const fetchFn = vi.fn(async () => {
       const stream = new ReadableStream<Uint8Array>({
