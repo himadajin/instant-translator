@@ -3,7 +3,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LOCAL_PROFILE_DRAFT, OPENROUTER_PROFILE_DRAFT } from '../translation'
 import { TranslationPane } from './TranslationPane'
 
 afterEach(cleanup)
@@ -61,20 +60,16 @@ describe('TranslationPane', () => {
     expect(onIdiomaticChange).toHaveBeenCalledWith(true)
   })
 
-  it('offers both setup choices, distinct from a failure, while no profile exists', async () => {
+  it('guides to the API key setting, distinct from a failure, while no key is saved', async () => {
     const user = userEvent.setup()
     const { props } = renderTranslation({ translationStatus: 'setupRequired' })
 
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('button', { name: '再試行' })).toBeNull()
-    expectAnnouncement('推論先の設定が必要です')
+    expectAnnouncement('API キーの設定が必要です')
 
-    await user.click(screen.getByRole('button', { name: 'OpenRouter を使う' }))
-    expect(props.onSetup).toHaveBeenLastCalledWith(OPENROUTER_PROFILE_DRAFT)
-    await user.click(
-      screen.getByRole('button', { name: 'ローカルの llama.cpp を使う' }),
-    )
-    expect(props.onSetup).toHaveBeenLastCalledWith(LOCAL_PROFILE_DRAFT)
+    await user.click(screen.getByRole('button', { name: 'API キーを設定する' }))
+    expect(props.onSetup).toHaveBeenCalledTimes(1)
   })
 
   it('exposes the idiomatic toggle state to assistive technology', () => {
@@ -208,12 +203,12 @@ describe('TranslationPane', () => {
   })
 
   it.each([
-    ['connection error', 'connectionError', '推論先に接続できません'],
+    ['connection error', 'connectionError', 'OpenRouter に接続できません'],
     ['auth error', 'authError', 'API キーが認証されませんでした'],
     [
       'rate limit error',
       'rateLimitError',
-      '推論先が混み合っているか、利用制限に達しています',
+      'OpenRouter が混み合っているか、利用制限に達しています',
     ],
     ['translation error', 'translationError', '翻訳を完了できませんでした'],
   ] as const)('%s offers a retry action', async (_label, status, message) => {

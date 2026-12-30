@@ -1,5 +1,7 @@
 # 推論先は OpenAI 互換プロファイルで統一し、API キーはブラウザに保持する
 
+> [ADR 0005](0005-fixed-openrouter-models.md) により廃止。
+
 翻訳の接続先を、ローカルの `llama.cpp` 固定から、
 利用者が登録するプロファイル（表示名、ベース URL、API キー、モデル名、サンプリングパラメータ）へ一般化する。
 対象を OpenAI 互換 chat completions を提供する推論先に限定することで、

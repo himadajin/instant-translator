@@ -6,4 +6,4 @@ export const INPUT_WARN_AT = 3200
 
 export const STORAGE_KEY = 'instant-translator.work-state'
 
-export const PROFILES_STORAGE_KEY = 'instant-translator.profiles'
+export const SETTINGS_STORAGE_KEY = 'instant-translator.settings'

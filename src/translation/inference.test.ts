@@ -6,29 +6,14 @@ import {
   RateLimitError,
   TranslationError,
 } from './inference'
-import type { Profile } from './profiles'
+import type { SupportedModel } from './models'
 
-const localProfile: Profile = {
-  id: 'local',
-  name: 'llama.cpp (ローカル)',
-  baseUrl: 'http://127.0.0.1:8080/v1',
-  apiKey: '',
-  model: '',
-  parameters: {
-    temperature: 0.7,
-    top_p: 0.6,
-    top_k: 20,
-    repeat_penalty: 1.05,
-  },
-}
+const API_KEY = 'or-key'
 
-const remoteProfile: Profile = {
-  id: 'remote',
-  name: 'OpenRouter',
-  baseUrl: 'https://openrouter.ai/api/v1',
-  apiKey: 'or-key',
-  model: 'some/model',
-  parameters: { temperature: 0.3 },
+const model: SupportedModel = {
+  id: 'some/model',
+  label: 'Some Model',
+  parameters: { reasoning_effort: 'none' },
 }
 
 function sseChunk(text: string): string {
@@ -36,155 +21,67 @@ function sseChunk(text: string): string {
 }
 
 describe('Inference', () => {
-  it("checks health at the profile's models endpoint without auth for an empty key", async () => {
+  it('checks health by reading the API key information', async () => {
     const fetchFn = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
-        expect(String(input)).toBe('http://127.0.0.1:8080/v1/models')
-        expect(init?.headers).toEqual({})
-        return new Response(JSON.stringify({ data: [] }), { status: 200 })
-      },
-    )
-    const inference = createInference(fetchFn)
-    await expect(inference.checkHealth(localProfile)).resolves.toBe('ready')
-  })
-
-  it('sends the API key as a bearer token on health checks', async () => {
-    const fetchFn = vi.fn(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        expect(String(input)).toBe('https://openrouter.ai/api/v1/models')
+        expect(String(input)).toBe('https://openrouter.ai/api/v1/key')
         expect(init?.headers).toEqual({ Authorization: 'Bearer or-key' })
-        return new Response(JSON.stringify({ data: [] }), { status: 200 })
+        return new Response(JSON.stringify({ data: {} }), { status: 200 })
       },
     )
     const inference = createInference(fetchFn)
-    await expect(inference.checkHealth(remoteProfile)).resolves.toBe('ready')
+    await expect(inference.checkHealth(API_KEY)).resolves.toBe('ready')
   })
 
   it('reports auth-failed for a 401 or 403 health response', async () => {
     for (const status of [401, 403]) {
       const fetchFn = vi.fn(async () => new Response('denied', { status }))
       const inference = createInference(fetchFn)
-      await expect(inference.checkHealth(remoteProfile)).resolves.toBe(
-        'auth-failed',
-      )
+      await expect(inference.checkHealth(API_KEY)).resolves.toBe('auth-failed')
     }
   })
 
   it('reports unavailable for other failed health responses', async () => {
     const fetchFn = vi.fn(async () => new Response('down', { status: 500 }))
     const inference = createInference(fetchFn)
-    await expect(inference.checkHealth(localProfile)).resolves.toBe(
-      'unavailable',
-    )
+    await expect(inference.checkHealth(API_KEY)).resolves.toBe('unavailable')
   })
 
-  it("streams chat completions with the profile's parameters, omitting an empty model", async () => {
-    const fetchFn = vi.fn(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        expect(String(input)).toBe('http://127.0.0.1:8080/v1/chat/completions')
-        expect(init?.method).toBe('POST')
-        expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
-        const body = JSON.parse(String(init?.body)) as Record<string, unknown>
-        expect(body.stream).toBe(true)
-        expect(body.temperature).toBe(0.7)
-        expect(body.top_p).toBe(0.6)
-        expect(body.top_k).toBe(20)
-        expect(body.repeat_penalty).toBe(1.05)
-        expect('model' in body).toBe(false)
-        expect(body.messages).toEqual([
-          { role: 'user', content: 'Translate: こんにちは' },
-        ])
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            const encoder = new TextEncoder()
-            controller.enqueue(encoder.encode(sseChunk('Hel')))
-            controller.enqueue(encoder.encode(sseChunk('lo')))
-            controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-            controller.close()
-          },
-        })
-        return new Response(stream, { status: 200 })
-      },
-    )
-
-    const inference = createInference(fetchFn)
-    const chunks: string[] = []
-    for await (const chunk of inference.translate(
-      localProfile,
-      [{ role: 'user', content: 'Translate: こんにちは' }],
-      new AbortController().signal,
-    )) {
-      chunks.push(chunk)
-    }
-    expect(chunks).toEqual(['Hel', 'lo'])
-  })
-
-  it('sends the model name and bearer token for a remote profile', async () => {
+  it("streams chat completions with the model's fixed parameters", async () => {
     const fetchFn = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         expect(String(input)).toBe(
           'https://openrouter.ai/api/v1/chat/completions',
         )
+        expect(init?.method).toBe('POST')
         expect(init?.headers).toEqual({
           'Content-Type': 'application/json',
           Authorization: 'Bearer or-key',
         })
-        const body = JSON.parse(String(init?.body)) as Record<string, unknown>
-        expect(body.model).toBe('some/model')
-        expect(body.temperature).toBe(0.3)
-        expect(body.stream).toBe(true)
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new TextEncoder().encode(sseChunk('Hi')))
-            controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
-            controller.close()
-          },
+        expect(JSON.parse(String(init?.body))).toEqual({
+          model: 'some/model',
+          reasoning_effort: 'none',
+          stream: true,
+          messages: [{ role: 'user', content: 'こんにちは' }],
         })
-        return new Response(stream, { status: 200 })
+        return new Response(
+          `${sseChunk('Hel')}${sseChunk('lo')}data: [DONE]\n\n`,
+          { status: 200 },
+        )
       },
     )
 
     const inference = createInference(fetchFn)
     const chunks: string[] = []
     for await (const chunk of inference.translate(
-      remoteProfile,
-      [{ role: 'user', content: 'Translate: こんにちは' }],
+      API_KEY,
+      model,
+      [{ role: 'user', content: 'こんにちは' }],
       new AbortController().signal,
     )) {
       chunks.push(chunk)
     }
-    expect(chunks).toEqual(['Hi'])
-  })
-
-  it('does not let profile parameters override messages, stream, or model', async () => {
-    const fetchFn = vi.fn(
-      async (_input: RequestInfo | URL, init?: RequestInit) => {
-        const body = JSON.parse(String(init?.body)) as Record<string, unknown>
-        expect(body.stream).toBe(true)
-        expect(body.model).toBe('some/model')
-        expect(body.messages).toEqual([{ role: 'user', content: 'Hi' }])
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'))
-            controller.close()
-          },
-        })
-        return new Response(stream, { status: 200 })
-      },
-    )
-    const inference = createInference(fetchFn)
-    const overriding: Profile = {
-      ...remoteProfile,
-      parameters: { stream: false, model: 'evil', messages: [] },
-    }
-    for await (const chunk of inference.translate(
-      overriding,
-      [{ role: 'user', content: 'Hi' }],
-      new AbortController().signal,
-    )) {
-      void chunk
-    }
-    expect(fetchFn).toHaveBeenCalled()
+    expect(chunks).toEqual(['Hel', 'lo'])
   })
 
   it('treats a 401 or 403 completion response as an auth error', async () => {
@@ -193,7 +90,7 @@ describe('Inference', () => {
       const inference = createInference(fetchFn)
       await expect(
         inference
-          .translate(remoteProfile, [], new AbortController().signal)
+          .translate(API_KEY, model, [], new AbortController().signal)
           .next(),
       ).rejects.toBeInstanceOf(AuthError)
     }
@@ -204,7 +101,7 @@ describe('Inference', () => {
     const inference = createInference(fetchFn)
     await expect(
       inference
-        .translate(remoteProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBeInstanceOf(RateLimitError)
   })
@@ -229,7 +126,8 @@ describe('Inference', () => {
 
     const consume = async () => {
       for await (const chunk of inference.translate(
-        localProfile,
+        API_KEY,
+        model,
         [],
         new AbortController().signal,
       )) {
@@ -249,7 +147,8 @@ describe('Inference', () => {
     let error: unknown
     try {
       for await (const chunk of inference.translate(
-        localProfile,
+        API_KEY,
+        model,
         [],
         new AbortController().signal,
       )) {
@@ -313,7 +212,7 @@ describe('Inference', () => {
 
     await expect(
       inference
-        .translate(localProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBeInstanceOf(TranslationError)
   })
@@ -332,7 +231,7 @@ describe('Inference', () => {
 
     await expect(
       inference
-        .translate(localProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBeInstanceOf(TranslationError)
   })
@@ -343,7 +242,7 @@ describe('Inference', () => {
 
     await expect(
       inference
-        .translate(localProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBeInstanceOf(TranslationError)
   })
@@ -366,7 +265,7 @@ describe('Inference', () => {
 
     await expect(
       inference
-        .translate(localProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBeInstanceOf(TranslationError)
   })
@@ -388,7 +287,7 @@ describe('Inference', () => {
 
     await expect(
       inference
-        .translate(localProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBe(abortError)
   })
@@ -400,7 +299,7 @@ describe('Inference', () => {
     const inference = createInference(fetchFn)
     await expect(
       inference
-        .translate(localProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBeInstanceOf(ConnectionError)
   })
@@ -410,7 +309,7 @@ describe('Inference', () => {
     const inference = createInference(fetchFn)
     await expect(
       inference
-        .translate(localProfile, [], new AbortController().signal)
+        .translate(API_KEY, model, [], new AbortController().signal)
         .next(),
     ).rejects.toBeInstanceOf(TranslationError)
   })
@@ -421,7 +320,7 @@ describe('Inference', () => {
       expect(init?.signal).toBe(controller.signal)
       return new Response(JSON.stringify({ data: [] }), { status: 200 })
     })
-    await createInference(fetchFn).checkHealth(localProfile, controller.signal)
+    await createInference(fetchFn).checkHealth(API_KEY, controller.signal)
     expect(fetchFn).toHaveBeenCalled()
   })
 })

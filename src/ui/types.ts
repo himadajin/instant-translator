@@ -6,15 +6,9 @@
  * the translation domain so the UI does not redefine its values.
  */
 
-import type {
-  Language,
-  Profile,
-  ProfileDraft,
-  SourceLanguage,
-  Tone,
-} from '../translation'
+import type { Language, SourceLanguage, Tone } from '../translation'
 
-export type { Language, Profile, ProfileDraft, SourceLanguage, Tone }
+export type { Language, SourceLanguage, Tone }
 
 export type ConnectionStatus =
   'unconfigured' | 'ready' | 'checking' | 'unavailable' | 'auth-failed'
@@ -23,7 +17,7 @@ export type ConnectionStatus =
  * The translation pane's display state. `idle` covers both "no source text
  * yet"; waiting for the debounce before a translation starts is represented
  * by `pending` so the pane can show a dimmed previous result per ui.md.
- * `setupRequired` means no profile is registered yet.
+ * `setupRequired` means no API key is saved yet.
  */
 export type TranslationStatus =
   | 'setupRequired'
@@ -50,18 +44,16 @@ export const TONE_OPTIONS: readonly { value: Tone; label: string }[] = [
 ]
 
 export interface WorkspaceProps {
-  /** Current connection state to the selected profile's inference target. */
+  /** Current connection state to OpenRouter. */
   connectionStatus: ConnectionStatus
 
-  /** Registered profiles, in registration order. Empty until the first save. */
-  profiles: readonly Profile[]
-  /** Id of the profile used for translation, null while none is registered. */
-  selectedProfileId: string | null
-  onProfileSelect: (id: string) => void
-  onProfileAdd: (draft: ProfileDraft) => void
-  onProfileUpdate: (id: string, draft: ProfileDraft) => void
-  /** Only invoked while two or more profiles exist. */
-  onProfileDelete: (id: string) => void
+  /** The saved OpenRouter API key, empty while none is saved. */
+  apiKey: string
+  /** An empty key deletes the saved one. */
+  onApiKeySave: (apiKey: string) => void
+  /** Id of the supported model used for translation. */
+  modelId: string
+  onModelSelect: (id: string) => void
 
   /** The text the user is translating. Controlled by the caller. */
   sourceText: string

@@ -1,5 +1,3 @@
-import type { Profile } from './profiles'
-
 export type Language = 'japanese' | 'english'
 
 export type SourceLanguage = 'unspecified' | Language
@@ -16,12 +14,12 @@ export type TranslationStatus =
   | 'rate-limited'
   | 'translation-failed'
 
-/** `unconfigured` means no profile is registered, so there is no target yet. */
+/** `unconfigured` means no API key is saved, so nothing can be sent yet. */
 export type ConnectionStatus =
   'unconfigured' | 'checking' | 'ready' | 'unavailable' | 'auth-failed'
 
 export type ChatMessage = {
-  role: 'user'
+  role: 'system' | 'user'
   content: string
 }
 
@@ -37,6 +35,12 @@ export type WorkState = {
   targetLanguage: Language
   idiomatic: boolean
   tone: Tone
+}
+
+export type Settings = {
+  /** Empty while no key is saved. */
+  apiKey: string
+  modelId: string
 }
 
 export type WorkspaceState = WorkState & {
@@ -60,13 +64,11 @@ export type WorkspaceSnapshot = {
   overLimit: boolean
 }
 
-export type SessionSnapshot = WorkspaceSnapshot & {
-  profiles: readonly Profile[]
-  /** Null exactly while no profile is registered. */
-  selectedProfileId: string | null
-  /** Whether a cleared source is kept and the current source is still empty. */
-  canRestoreCleared: boolean
-}
+export type SessionSnapshot = WorkspaceSnapshot &
+  Settings & {
+    /** Whether a cleared source is kept and the current source is still empty. */
+    canRestoreCleared: boolean
+  }
 
 export type KeyValueStorage = {
   getItem(key: string): string | null

@@ -3,17 +3,17 @@ import {
   DEBOUNCE_MS,
   INPUT_LIMIT,
   INPUT_WARN_AT,
-  PROFILES_STORAGE_KEY,
+  SETTINGS_STORAGE_KEY,
   STORAGE_KEY,
 } from './constants'
 import { createSession } from './session'
 import type { Inference } from './inference'
-import { LOCAL_PROFILE_DRAFT, type ProfileState } from './profiles'
+import { DEFAULT_MODEL, SUPPORTED_MODELS } from './models'
 import type { ConnectionStatus, KeyValueStorage, WorkState } from './types'
 
-const DEFAULT_BASE_URL = 'http://127.0.0.1:8080/v1'
-const MODELS_URL = `${DEFAULT_BASE_URL}/models`
-const CHAT_COMPLETIONS_URL = `${DEFAULT_BASE_URL}/chat/completions`
+const BASE_URL = 'https://openrouter.ai/api/v1'
+const KEY_URL = `${BASE_URL}/key`
+const CHAT_COMPLETIONS_URL = `${BASE_URL}/chat/completions`
 
 function memoryStorage(initial?: Record<string, string>): KeyValueStorage {
   const data = new Map(Object.entries(initial ?? {}))
@@ -30,23 +30,11 @@ function memoryStorage(initial?: Record<string, string>): KeyValueStorage {
   }
 }
 
-const savedProfiles: ProfileState = {
-  profiles: [
-    {
-      id: 'local',
-      name: 'llama.cpp (ローカル)',
-      baseUrl: DEFAULT_BASE_URL,
-      apiKey: '',
-      model: '',
-      parameters: { temperature: 0.7 },
-    },
-  ],
-  selectedId: 'local',
-}
+const savedSettings = { apiKey: 'or-key', modelId: DEFAULT_MODEL.id }
 
-function storageWithProfile(): KeyValueStorage {
+function storageWithApiKey(): KeyValueStorage {
   return memoryStorage({
-    [PROFILES_STORAGE_KEY]: JSON.stringify(savedProfiles),
+    [SETTINGS_STORAGE_KEY]: JSON.stringify(savedSettings),
   })
 }
 
@@ -99,21 +87,22 @@ function createStream() {
 type CompletionsCall = {
   url: string
   body: {
+    model: string
     messages: Array<{ role: string; content: string }>
     stream: boolean
   }
   signal?: AbortSignal
 }
 
-function sourceFrom(content: string): string {
-  const match = /^\[Source Text\]\n([\s\S]*)\n\n\[Translation Tasks\]\n/.exec(
-    content,
+function sourceFrom(messages: Array<{ content: string }> = []): string {
+  const match = /^<source>\n([\s\S]*)\n<\/source>$/.exec(
+    messages[1]?.content ?? '',
   )
   return match?.[1] ?? ''
 }
 
 function requestedSource(call: CompletionsCall | undefined): string {
-  return sourceFrom(call?.body.messages[0]?.content ?? '')
+  return sourceFrom(call?.body.messages)
 }
 
 function createFetchHarness(options?: { health?: 'ok' | 'down' }) {
@@ -125,7 +114,7 @@ function createFetchHarness(options?: { health?: 'ok' | 'down' }) {
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       urls.push(url)
-      if (url === MODELS_URL) {
+      if (url === KEY_URL) {
         if (options?.health === 'down') {
           throw new TypeError('Failed to fetch')
         }
@@ -175,7 +164,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -198,9 +187,7 @@ describe('Session', () => {
     await flush()
     expect(harness.completions).toHaveLength(2)
     expect(requestedSource(harness.completions[1])).toBe(englishSource)
-    expect(harness.urls.every((url) => url.startsWith(DEFAULT_BASE_URL))).toBe(
-      true,
-    )
+    expect(harness.urls.every((url) => url.startsWith(BASE_URL))).toBe(true)
     session.dispose()
   })
 
@@ -208,7 +195,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -233,7 +220,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -276,7 +263,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -301,7 +288,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -332,7 +319,7 @@ describe('Session', () => {
   })
 
   it('invalidates in-flight chunks as soon as the source changes, before the next request starts', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -366,7 +353,7 @@ describe('Session', () => {
   })
 
   it('6. grows the translation while streaming and persists only the completed text', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -408,7 +395,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -445,7 +432,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -465,7 +452,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -486,7 +473,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     session.setTargetLanguage('japanese')
@@ -510,7 +497,7 @@ describe('Session', () => {
   })
 
   it('8. clear removes source, translation, and saved texts, and keeps the cleared source for one restore; restore loads completed work state only', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -587,7 +574,7 @@ describe('Session', () => {
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         urls.push(url)
-        if (url === MODELS_URL) {
+        if (url === KEY_URL) {
           return new Response(JSON.stringify({ data: [] }), { status: 200 })
         }
         if (url !== CHAT_COMPLETIONS_URL) {
@@ -609,7 +596,7 @@ describe('Session', () => {
 
     const session = createSession({
       fetch: fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
 
@@ -639,11 +626,11 @@ describe('Session', () => {
     session.dispose()
   })
 
-  it("10. sends requests only to the selected profile's OpenAI-compatible endpoints", async () => {
+  it('10. sends requests only to OpenRouter', async () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -655,10 +642,10 @@ describe('Session', () => {
     expect(harness.urls.length).toBeGreaterThan(0)
     expect(
       harness.urls.every(
-        (url) => url === MODELS_URL || url === CHAT_COMPLETIONS_URL,
+        (url) => url === KEY_URL || url === CHAT_COMPLETIONS_URL,
       ),
     ).toBe(true)
-    expect(harness.urls).toContain(MODELS_URL)
+    expect(harness.urls).toContain(KEY_URL)
     expect(harness.urls).toContain(CHAT_COMPLETIONS_URL)
     expect(harness.completions[0]?.body.stream).toBe(true)
     session.dispose()
@@ -668,7 +655,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -694,7 +681,7 @@ describe('Session', () => {
   it('starts with idiomatic disabled and standard tone', async () => {
     const session = createSession({
       fetch: createFetchHarness().fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     expect(session.getSnapshot().idiomatic).toBe(false)
@@ -705,7 +692,7 @@ describe('Session', () => {
   })
 
   it('restores an old completed result as non-current and retranslates a newer source', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -744,7 +731,7 @@ describe('Session', () => {
   })
 
   it('restores an exact completed provenance without requesting another translation', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const firstHarness = createFetchHarness()
     const first = createSession({ fetch: firstHarness.fetchFn, storage })
     await flush()
@@ -772,7 +759,7 @@ describe('Session', () => {
   })
 
   it('does not request a restored over-limit source', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const firstHarness = createFetchHarness()
     const first = createSession({ fetch: firstHarness.fetchFn, storage })
     await flush()
@@ -804,7 +791,7 @@ describe('Session', () => {
   })
 
   it('treats a [DONE]-only stream after a completion as a translation failure', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -832,7 +819,7 @@ describe('Session', () => {
   })
 
   it('treats a first [DONE]-only stream as a translation failure without completed text', async () => {
-    const storage = storageWithProfile()
+    const storage = storageWithApiKey()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -880,7 +867,7 @@ describe('Session', () => {
   ])(
     'does not complete or save a partial translation when the stream $name',
     async ({ end, status }) => {
-      const storage = storageWithProfile()
+      const storage = storageWithApiKey()
       const harness = createFetchHarness()
       const session = createSession({ fetch: harness.fetchFn, storage })
       await flush()
@@ -916,10 +903,10 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
-    expect(harness.urls.filter((url) => url === MODELS_URL)).toHaveLength(1)
+    expect(harness.urls.filter((url) => url === KEY_URL)).toHaveLength(1)
     session.dispose()
   })
 
@@ -935,7 +922,7 @@ describe('Session', () => {
     }
     const session = createSession({
       inference,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     const newerCheck = session.checkConnection()
@@ -958,7 +945,7 @@ describe('Session', () => {
     }
     const session = createSession({
       inference,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -976,14 +963,14 @@ describe('Session', () => {
     const sources: string[] = []
     const inference: Inference = {
       checkHealth: vi.fn(async (): Promise<ConnectionStatus> => 'ready'),
-      async *translate(_profile, messages) {
-        sources.push(sourceFrom(messages[0]?.content ?? ''))
+      async *translate(_apiKey, _model, messages) {
+        sources.push(sourceFrom(messages))
         yield 'Latest'
       },
     }
     const session = createSession({
       inference,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     const latestSource = '最新の原文です。'
@@ -997,17 +984,18 @@ describe('Session', () => {
     session.dispose()
   })
 
-  it('sends nothing and keeps the source until the first profile is saved', async () => {
+  it('sends nothing and keeps the source until an API key is saved', async () => {
     const storage = memoryStorage()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
-    expect(session.getSnapshot().profiles).toEqual([])
-    expect(session.getSnapshot().selectedProfileId).toBeNull()
+    expect(session.getSnapshot().apiKey).toBe('')
+    expect(session.getSnapshot().modelId).toBe(DEFAULT_MODEL.id)
     expect(session.getSnapshot().connectionStatus).toBe('unconfigured')
 
     session.setSource(japaneseSource)
     session.setTone('chat')
+    session.selectModel(SUPPORTED_MODELS[1]!.id)
     session.retry()
     await session.checkConnection()
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2)
@@ -1020,103 +1008,96 @@ describe('Session', () => {
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2)
     await flush()
     expect(restored.getSnapshot().source).toBe(japaneseSource)
+    expect(restored.getSnapshot().modelId).toBe(SUPPORTED_MODELS[1]!.id)
     expect(restored.getSnapshot().translationStatus).toBe('idle')
     expect(harness.urls).toEqual([])
-    expect(storage.getItem(PROFILES_STORAGE_KEY)).toBeNull()
     restored.dispose()
   })
 
-  it('selects the first saved profile, checks it, and translates the waiting source', async () => {
+  it('checks a newly saved API key and translates the waiting source', async () => {
     const storage = memoryStorage()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     session.setSource(japaneseSource)
 
-    session.addProfile(LOCAL_PROFILE_DRAFT)
-    const [profile] = session.getSnapshot().profiles
-    expect(profile).toMatchObject(LOCAL_PROFILE_DRAFT)
-    expect(session.getSnapshot().selectedProfileId).toBe(profile?.id)
-    expect(JSON.parse(storage.getItem(PROFILES_STORAGE_KEY) ?? '')).toEqual({
-      profiles: [profile],
-      selectedId: profile?.id,
-    })
+    session.setApiKey(' or-key ')
+    expect(session.getSnapshot().apiKey).toBe('or-key')
+    expect(JSON.parse(storage.getItem(SETTINGS_STORAGE_KEY) ?? '')).toEqual(
+      savedSettings,
+    )
 
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     await flush()
-    expect(harness.urls).toEqual([MODELS_URL, CHAT_COMPLETIONS_URL])
+    expect(harness.urls).toEqual([KEY_URL, CHAT_COMPLETIONS_URL])
     expect(requestedSource(harness.completions[0])).toBe(japaneseSource)
     session.dispose()
   })
 
-  it('restores saved profiles unchanged and checks the selected one', async () => {
-    const storage = storageWithProfile()
-    const before = storage.getItem(PROFILES_STORAGE_KEY)
+  it('stops the running translation and sends nothing more once the API key is deleted', async () => {
+    const storage = storageWithApiKey()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
-    await flush()
-    expect(session.getSnapshot().profiles).toEqual(savedProfiles.profiles)
-    expect(session.getSnapshot().selectedProfileId).toBe('local')
-    expect(session.getSnapshot().connectionStatus).toBe('ready')
-    expect(harness.urls).toEqual([MODELS_URL])
-    expect(storage.getItem(PROFILES_STORAGE_KEY)).toBe(before)
-    session.dispose()
-  })
-
-  it('checks the new profile and retranslates the current source when switching profiles', async () => {
-    const remoteBase = 'https://openrouter.ai/api/v1'
-    const calls: string[] = []
-    const inference: Inference = {
-      checkHealth: vi.fn(async (profile): Promise<ConnectionStatus> => {
-        calls.push(`health:${profile.baseUrl}`)
-        return 'ready'
-      }),
-      async *translate(profile) {
-        calls.push(`translate:${profile.baseUrl}`)
-        yield 'Hello'
-      },
-    }
-    const session = createSession({ inference, storage: storageWithProfile() })
     await flush()
     session.setSource(japaneseSource)
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     await flush()
-    expect(calls).toContain(`translate:${DEFAULT_BASE_URL}`)
-    calls.length = 0
+    const sent = harness.urls.length
 
-    session.addProfile({
-      name: 'OpenRouter',
-      baseUrl: remoteBase,
+    session.setApiKey('')
+    await flush()
+    expect(harness.completions[0]?.signal?.aborted).toBe(true)
+    expect(session.getSnapshot().connectionStatus).toBe('unconfigured')
+    expect(session.getSnapshot().source).toBe(japaneseSource)
+
+    session.setSource(englishSource)
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    await flush()
+    expect(harness.urls).toHaveLength(sent)
+    expect(JSON.parse(storage.getItem(SETTINGS_STORAGE_KEY) ?? '').apiKey).toBe(
+      '',
+    )
+    session.dispose()
+  })
+
+  it('retranslates with the selected model, saves the choice, and ignores unknown models', async () => {
+    const storage = storageWithApiKey()
+    const harness = createFetchHarness()
+    const session = createSession({ fetch: harness.fetchFn, storage })
+    await flush()
+    session.setSource(japaneseSource)
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    await flush()
+
+    const other = SUPPORTED_MODELS[1]!
+    session.selectModel(other.id)
+    session.selectModel('unknown/model')
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    await flush()
+
+    expect(harness.completions.map((call) => call.body.model)).toEqual([
+      DEFAULT_MODEL.id,
+      other.id,
+    ])
+    expect(requestedSource(harness.completions[1])).toBe(japaneseSource)
+    expect(session.getSnapshot().modelId).toBe(other.id)
+    expect(JSON.parse(storage.getItem(SETTINGS_STORAGE_KEY) ?? '')).toEqual({
       apiKey: 'or-key',
-      model: 'some/model',
-      parameters: {},
+      modelId: other.id,
     })
-    expect(session.getSnapshot().profiles).toHaveLength(2)
-    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
-    await flush()
-    expect(calls).toEqual([])
-
-    const remoteId = session.getSnapshot().profiles[1]!.id
-    session.selectProfile(remoteId)
-    await flush()
-    expect(calls).toContain(`health:${remoteBase}`)
-    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
-    await flush()
-    expect(calls).toContain(`translate:${remoteBase}`)
-    expect(session.getSnapshot().selectedProfileId).toBe(remoteId)
     session.dispose()
   })
 
   it('marks authentication failure distinctly from connection failure', async () => {
     const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url === MODELS_URL) {
+      if (url === KEY_URL) {
         return new Response(JSON.stringify({ data: [] }), { status: 200 })
       }
       return new Response('unauthorized', { status: 401 })
     })
     const session = createSession({
       fetch: fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -1131,7 +1112,7 @@ describe('Session', () => {
   it('marks rate limiting distinctly, keeps the source and connection status, and completes on retry', async () => {
     let limited = true
     const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input) === MODELS_URL) {
+      if (String(input) === KEY_URL) {
         return new Response(JSON.stringify({ data: [] }), { status: 200 })
       }
       if (limited) {
@@ -1144,7 +1125,7 @@ describe('Session', () => {
     })
     const session = createSession({
       fetch: fetchFn,
-      storage: storageWithProfile(),
+      storage: storageWithApiKey(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -1159,61 +1140,6 @@ describe('Session', () => {
     await flush()
     expect(session.getSnapshot().translationStatus).toBe('complete')
     expect(session.getSnapshot().translation).toBe('Hello')
-    session.dispose()
-  })
-
-  it('updates and deletes profiles, keeping at least one and reselecting after deletion', async () => {
-    const storage = storageWithProfile()
-    const calls: string[] = []
-    const inference: Inference = {
-      checkHealth: vi.fn(async (profile): Promise<ConnectionStatus> => {
-        calls.push(`health:${profile.baseUrl}`)
-        return 'ready'
-      }),
-      async *translate() {
-        yield 'Hello'
-      },
-    }
-    const session = createSession({ inference, storage })
-    await flush()
-    const defaultId = savedProfiles.selectedId
-
-    session.addProfile({
-      name: 'OpenAI',
-      baseUrl: ' https://api.openai.com/v1/ ',
-      apiKey: 'sk-key',
-      model: 'gpt-5.2',
-      parameters: { temperature: 0.3 },
-    })
-    const added = session.getSnapshot().profiles[1]!
-    expect(added.baseUrl).toBe('https://api.openai.com/v1')
-
-    session.selectProfile(added.id)
-    await flush()
-    calls.length = 0
-    session.updateProfile(added.id, {
-      name: 'OpenAI',
-      baseUrl: 'https://api.openai.com/v1',
-      apiKey: 'sk-key-2',
-      model: 'gpt-5.2',
-      parameters: {},
-    })
-    await flush()
-    expect(calls).toContain('health:https://api.openai.com/v1')
-    expect(session.getSnapshot().profiles[1]?.apiKey).toBe('sk-key-2')
-
-    session.deleteProfile(added.id)
-    expect(session.getSnapshot().profiles).toHaveLength(1)
-    expect(session.getSnapshot().selectedProfileId).toBe(defaultId)
-
-    session.deleteProfile(defaultId)
-    expect(session.getSnapshot().profiles).toHaveLength(1)
-
-    const saved = JSON.parse(
-      storage.getItem(PROFILES_STORAGE_KEY) ?? 'null',
-    ) as ProfileState
-    expect(saved.profiles).toHaveLength(1)
-    expect(saved.selectedId).toBe(defaultId)
     session.dispose()
   })
 })

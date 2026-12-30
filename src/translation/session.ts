@@ -8,19 +8,14 @@ import {
   type Inference,
 } from './inference'
 import { createPersistence } from './persistence'
-import {
-  createProfileId,
-  normalizeBaseUrl,
-  type Profile,
-  type ProfileDraft,
-  type ProfileState,
-} from './profiles'
+import { findModel } from './models'
 import { buildMessages } from './prompts'
 import { countGraphemes } from './graphemes'
 import type {
   KeyValueStorage,
   Language,
   SessionSnapshot,
+  Settings,
   SourceLanguage,
   Tone,
   WorkState,
@@ -42,10 +37,8 @@ export type Session = {
   setTargetLanguage(language: Language): void
   setIdiomatic(idiomatic: boolean): void
   setTone(tone: Tone): void
-  selectProfile(id: string): void
-  addProfile(draft: ProfileDraft): void
-  updateProfile(id: string, draft: ProfileDraft): void
-  deleteProfile(id: string): void
+  setApiKey(apiKey: string): void
+  selectModel(id: string): void
   clear(): void
   restoreCleared(): void
   retry(): void
@@ -58,8 +51,8 @@ export function createSession(deps: SessionDeps = {}): Session {
   const persistence = createPersistence(storage)
   const inference = deps.inference ?? createInference(deps.fetch ?? fetch)
   const workspace = createWorkspace(restoredState(persistence.load()))
-  // Null until the user saves the first profile. Nothing is sent before that.
-  let profileState = persistence.loadProfiles()
+  // Nothing is sent while the API key is empty.
+  let settings = persistence.loadSettings()
 
   const listeners = new Set<(snapshot: SessionSnapshot) => void>()
   // The source kept by the last clear, so it can be restored. A single entry:
@@ -77,8 +70,7 @@ export function createSession(deps: SessionDeps = {}): Session {
     const state = workspace.read()
     return {
       ...toSnapshot(state),
-      profiles: profileState?.profiles ?? [],
-      selectedProfileId: profileState?.selectedId ?? null,
+      ...settings,
       canRestoreCleared: clearedSource !== '' && state.source === '',
     }
   }
@@ -98,15 +90,9 @@ export function createSession(deps: SessionDeps = {}): Session {
     persistence.save(workStateFrom(workspace.read()))
   }
 
-  function selectedProfile(): Profile | undefined {
-    return profileState?.profiles.find(
-      (profile) => profile.id === profileState?.selectedId,
-    )
-  }
-
-  function saveProfiles(next: ProfileState): void {
-    profileState = next
-    persistence.saveProfiles(next)
+  function saveSettings(next: Settings): void {
+    settings = next
+    persistence.saveSettings(next)
     emit()
   }
 
@@ -123,7 +109,7 @@ export function createSession(deps: SessionDeps = {}): Session {
       return
     }
 
-    if (profileState === null) {
+    if (settings.apiKey === '') {
       workspace.write({
         translationStatus: 'idle',
         translationIsCurrent: false,
@@ -152,10 +138,12 @@ export function createSession(deps: SessionDeps = {}): Session {
 
   async function startTranslate(): Promise<void> {
     const state = workspace.read()
-    const profile = selectedProfile()
+    const { apiKey } = settings
+    const model = findModel(settings.modelId)
     if (
       disposed ||
-      profile === undefined ||
+      apiKey === '' ||
+      model === undefined ||
       state.source === '' ||
       countGraphemes(state.source) > INPUT_LIMIT
     ) {
@@ -186,7 +174,8 @@ export function createSession(deps: SessionDeps = {}): Session {
     try {
       let gotChunk = false
       for await (const chunk of inference.translate(
-        profile,
+        apiKey,
+        model,
         messages,
         translateAbort.signal,
       )) {
@@ -341,69 +330,23 @@ export function createSession(deps: SessionDeps = {}): Session {
     scheduleTranslate()
   }
 
-  function selectProfile(id: string): void {
-    if (
-      profileState === null ||
-      id === profileState.selectedId ||
-      !profileState.profiles.some((profile) => profile.id === id)
-    ) {
-      return
+  function setApiKey(apiKey: string): void {
+    invalidateHealthCheck()
+    const trimmed = apiKey.trim()
+    if (trimmed === '') {
+      workspace.write({ connectionStatus: 'unconfigured' })
     }
-    saveProfiles({ ...profileState, selectedId: id })
+    saveSettings({ ...settings, apiKey: trimmed })
     void checkConnection()
     scheduleTranslate()
   }
 
-  function addProfile(draft: ProfileDraft): void {
-    const profile = normalizedProfile(createProfileId(), draft)
-    if (profileState === null) {
-      saveProfiles({ profiles: [profile], selectedId: profile.id })
-      void checkConnection()
-      scheduleTranslate()
+  function selectModel(id: string): void {
+    if (id === settings.modelId || findModel(id) === undefined) {
       return
     }
-    saveProfiles({
-      ...profileState,
-      profiles: [...profileState.profiles, profile],
-    })
-  }
-
-  function updateProfile(id: string, draft: ProfileDraft): void {
-    if (!profileState?.profiles.some((profile) => profile.id === id)) {
-      return
-    }
-    saveProfiles({
-      ...profileState,
-      profiles: profileState.profiles.map((profile) =>
-        profile.id === id ? normalizedProfile(id, draft) : profile,
-      ),
-    })
-    if (id === profileState.selectedId) {
-      void checkConnection()
-      scheduleTranslate()
-    }
-  }
-
-  function deleteProfile(id: string): void {
-    if (
-      profileState === null ||
-      profileState.profiles.length === 1 ||
-      !profileState.profiles.some((profile) => profile.id === id)
-    ) {
-      return
-    }
-    const profiles = profileState.profiles.filter(
-      (profile) => profile.id !== id,
-    )
-    const deletedSelected = id === profileState.selectedId
-    saveProfiles({
-      profiles,
-      selectedId: deletedSelected ? profiles[0].id : profileState.selectedId,
-    })
-    if (deletedSelected) {
-      void checkConnection()
-      scheduleTranslate()
-    }
+    saveSettings({ ...settings, modelId: id })
+    scheduleTranslate()
   }
 
   function clear(): void {
@@ -450,8 +393,8 @@ export function createSession(deps: SessionDeps = {}): Session {
   }
 
   async function checkConnection(): Promise<void> {
-    const profile = selectedProfile()
-    if (disposed || profile === undefined) {
+    const { apiKey } = settings
+    if (disposed || apiKey === '') {
       return
     }
 
@@ -462,7 +405,7 @@ export function createSession(deps: SessionDeps = {}): Session {
     workspace.write({ connectionStatus: 'checking' })
     emit()
     try {
-      const status = await inference.checkHealth(profile, controller.signal)
+      const status = await inference.checkHealth(apiKey, controller.signal)
       if (disposed || generation !== healthGeneration) {
         return
       }
@@ -497,7 +440,7 @@ export function createSession(deps: SessionDeps = {}): Session {
     abortTranslation()
   }
 
-  if (profileState === null) {
+  if (settings.apiKey === '') {
     workspace.write({ connectionStatus: 'unconfigured' })
     emit()
   }
@@ -519,26 +462,13 @@ export function createSession(deps: SessionDeps = {}): Session {
     setTargetLanguage,
     setIdiomatic,
     setTone,
-    selectProfile,
-    addProfile,
-    updateProfile,
-    deleteProfile,
+    setApiKey,
+    selectModel,
     clear,
     restoreCleared,
     retry,
     checkConnection,
     dispose,
-  }
-}
-
-function normalizedProfile(id: string, draft: ProfileDraft): Profile {
-  return {
-    id,
-    name: draft.name.trim(),
-    baseUrl: normalizeBaseUrl(draft.baseUrl),
-    apiKey: draft.apiKey.trim(),
-    model: draft.model.trim(),
-    parameters: draft.parameters,
   }
 }
 
