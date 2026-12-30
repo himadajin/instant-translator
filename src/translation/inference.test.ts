@@ -3,6 +3,7 @@ import {
   AuthError,
   ConnectionError,
   createInference,
+  RateLimitError,
   TranslationError,
 } from './inference'
 import type { Profile } from './profiles'
@@ -196,6 +197,16 @@ describe('Inference', () => {
           .next(),
       ).rejects.toBeInstanceOf(AuthError)
     }
+  })
+
+  it('treats a 429 completion response as a rate limit error', async () => {
+    const fetchFn = vi.fn(async () => new Response('busy', { status: 429 }))
+    const inference = createInference(fetchFn)
+    await expect(
+      inference
+        .translate(remoteProfile, [], new AbortController().signal)
+        .next(),
+    ).rejects.toBeInstanceOf(RateLimitError)
   })
 
   it('treats a stream disconnect after content as a connection error', async () => {

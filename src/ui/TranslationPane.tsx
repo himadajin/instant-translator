@@ -37,6 +37,7 @@ const STATUS_ANNOUNCEMENT: Partial<Record<TranslationStatus, string>> = {
   done: '翻訳が完了しました',
   connectionError: '推論先に接続できません',
   authError: 'API キーが認証されませんでした',
+  rateLimitError: '推論先が混み合っているか、利用制限に達しています',
   translationError: '翻訳を完了できませんでした',
   overLimit: '原文が上限を超えています',
 }
@@ -287,6 +288,12 @@ function renderBody({
       return (
         <Alert severity="error" action={retryAction}>
           API キーが認証されませんでした。プロファイル設定を確認してください
+        </Alert>
+      )
+    case 'rateLimitError':
+      return (
+        <Alert severity="error" action={retryAction}>
+          推論先が混み合っているか、利用制限に達しています。しばらく待って再試行してください
         </Alert>
       )
     case 'translationError':

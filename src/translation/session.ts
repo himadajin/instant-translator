@@ -4,6 +4,7 @@ import {
   ConnectionError,
   createInference,
   isAbortError,
+  RateLimitError,
   type Inference,
 } from './inference'
 import { createPersistence } from './persistence'
@@ -248,6 +249,8 @@ export function createSession(deps: SessionDeps = {}): Session {
           connectionStatus: 'auth-failed',
           translationStatus: 'auth-failed',
         })
+      } else if (error instanceof RateLimitError) {
+        workspace.write({ translationStatus: 'rate-limited' })
       } else {
         workspace.write({ translationStatus: 'translation-failed' })
       }

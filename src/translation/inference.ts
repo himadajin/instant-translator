@@ -19,6 +19,15 @@ export class AuthError extends Error {
   }
 }
 
+export class RateLimitError extends Error {
+  readonly kind = 'rate-limit' as const
+
+  constructor(message = 'rate limited') {
+    super(message)
+    this.name = 'RateLimitError'
+  }
+}
+
 export class TranslationError extends Error {
   readonly kind = 'translation' as const
 
@@ -96,6 +105,9 @@ export function createInference(fetchFn: typeof fetch = fetch): Inference {
 
       if (isAuthStatus(response.status)) {
         throw new AuthError(`HTTP ${response.status}`)
+      }
+      if (response.status === 429) {
+        throw new RateLimitError(`HTTP ${response.status}`)
       }
       if (!response.ok) {
         throw new TranslationError(`HTTP ${response.status}`)

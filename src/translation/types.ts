@@ -13,6 +13,7 @@ export type TranslationStatus =
   | 'complete'
   | 'connection-failed'
   | 'auth-failed'
+  | 'rate-limited'
   | 'translation-failed'
 
 /** `unconfigured` means no profile is registered, so there is no target yet. */
