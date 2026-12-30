@@ -240,7 +240,9 @@ describe('TranslationPane', () => {
       inputLimit: 1234,
     })
 
-    expect(screen.getByText('原文が 1,234 文字を超えています')).toBeDefined()
+    const warning = screen.getByText('原文が 1,234 文字を超えています')
+    // error.main of the default MUI theme, #d32f2f.
+    expect(getComputedStyle(warning).color).toBe('rgb(211, 47, 47)')
     expect(screen.queryByText('古い訳文')).toBeNull()
     expect(screen.queryByRole('button', { name: '再試行' })).toBeNull()
     expect(screen.getByRole('button', { name: 'コピー' })).toHaveProperty(

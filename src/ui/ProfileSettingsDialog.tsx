@@ -331,7 +331,7 @@ function ProfileSettingsContent({
                 helperText="空にすると model を送らない"
               />
               <Stack spacing={1}>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   サンプリングパラメータ。空欄は送信せず、推論先の既定に従う。
                 </Typography>
                 <Stack

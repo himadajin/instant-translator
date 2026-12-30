@@ -77,7 +77,7 @@ export function SourcePane({
           borderColor: 'divider',
         }}
       >
-        <Typography variant="overline" color="text.secondary">
+        <Typography variant="overline" sx={{ color: 'text.secondary' }}>
           原文
         </Typography>
         <FormControl size="small" sx={{ minWidth: 128 }}>
@@ -167,7 +167,7 @@ export function SourcePane({
           </Tooltip>
         </Stack>
         {overLimit && (
-          <Typography variant="caption" color="error.main">
+          <Typography variant="caption" sx={{ color: 'error.main' }}>
             {`原文が ${inputLimit.toLocaleString()} 文字を ${(
               sourceLength - inputLimit
             ).toLocaleString()} 文字超過しています`}
