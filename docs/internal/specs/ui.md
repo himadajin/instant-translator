@@ -46,7 +46,7 @@ Instant Translator の画面の正本。振る舞いは [翻訳仕様](translati
     primary `#90caf9`。
   - error、warning、文字色も MUI の既定値を使う。
   - 独自の色相を追加しない。
-- 書体は Roboto と Noto Sans JP を @fontsource でアプリ自身が同梱して提供し、
+- 書体は Roboto と Noto Sans JP の可変フォントを @fontsource-variable でアプリ自身が同梱して提供し、
   外部のフォント CDN へ依存しない。
 - タイポグラフィは MUI の既定のタイプスケールを使う。
   唯一の逸脱として、原文と訳文の本文だけを 18px、行高 1.7 とする。
@@ -363,7 +363,7 @@ Instant Translator の画面の正本。振る舞いは [翻訳仕様](translati
 - 成功、処理中、警告、失敗を色だけに依存せず判別できる。
 - 原文と訳文が 18px、行高 1.7 で読みやすく表示され、それ以外のタイポグラフィは
   MUI の既定のタイプスケールのままである。
-- Roboto と Noto Sans JP が @fontsource による同梱で表示され、外部のフォント CDN への
+- Roboto と Noto Sans JP が @fontsource-variable による同梱で表示され、外部のフォント CDN への
   要求が発生しない。
 - ライトとダークの両モードで、本文と操作文字のコントラストが保たれている。
 - この文書だけで、テーマ、書体、文字階層、面の構成、状態表現を判断できる。
