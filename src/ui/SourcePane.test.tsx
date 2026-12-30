@@ -6,6 +6,9 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SourcePane } from './SourcePane'
 
+// error.main of the default MUI theme, #d32f2f.
+const ERROR_COLOR = 'rgb(211, 47, 47)'
+
 afterEach(cleanup)
 
 function renderSource(
@@ -121,9 +124,8 @@ describe('SourcePane', () => {
       overLimit: true,
     })
 
-    expect(
-      screen.getByText('原文が 4,000 文字を 1 文字超過しています'),
-    ).toBeDefined()
+    const warning = screen.getByText('原文が 4,000 文字を 1 文字超過しています')
+    expect(getComputedStyle(warning).color).toBe(ERROR_COLOR)
     expect(screen.getByText('4,001 / 4,000')).toBeDefined()
   })
 

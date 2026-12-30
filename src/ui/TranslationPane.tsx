@@ -129,7 +129,7 @@ export function TranslationPane({
           borderColor: 'divider',
         }}
       >
-        <Typography variant="overline" color="text.secondary">
+        <Typography variant="overline" sx={{ color: 'text.secondary' }}>
           訳文
         </Typography>
         <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -304,7 +304,7 @@ function renderBody({
       )
     case 'overLimit':
       return (
-        <Typography color="error.main">
+        <Typography sx={{ color: 'error.main' }}>
           原文が {inputLimit.toLocaleString()} 文字を超えています
         </Typography>
       )
