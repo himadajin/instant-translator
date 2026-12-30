@@ -73,8 +73,15 @@ OpenRouter で発行した API キーと、使うモデルの名前を入力し�
 llama-server --port 8081 -hf tencent/Hy-MT2-1.8B-GGUF:Q4_K_M
 ```
 
-`llama.cpp` の既定設定はローカル Web アプリから利用できるため、この用途で追加の CORS オプションを
-指定する必要はない。
+追加の CORS オプションを指定する必要はない。
+
+公開版 `https://translate.himadajin.com` からローカルの `llama-server` へ接続する場合は、次の点に注意する。
+
+- Chrome では、ローカルネットワークへのアクセスの許可を求められたら許可する。
+- Safari は HTTPS のページから `http://127.0.0.1` への接続を遮断する。
+  Chrome を使うか、[アプリを自分のマシンで起動](installation.md)する。
+- 同じ LAN の別のマシンなど、`127.0.0.1` 以外の `http://` の推論先へは接続できない。
+  アプリを自分のマシンで起動する。
 
 ## リモートの推論先を使う
 

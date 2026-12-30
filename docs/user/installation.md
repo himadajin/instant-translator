@@ -1,19 +1,18 @@
 # インストール
 
 Instant Translator は、OpenAI 互換 API の推論先へ接続して翻訳する Web アプリである。
+`https://translate.himadajin.com` を開けば、インストールせずに使える。
+リモートサービスだけを使うなら、この文書の手順は要らない。[設定](configuration.md)へ進む。
+
 推論先には、ローカルで動く `llama.cpp` サーバか、OpenRouter や OpenAI などのリモートサービスを使う。
-リモートサービスだけを使う場合、手順 1 と 2 は要らない。
+ローカルの `llama.cpp` を使う場合は手順 1 と 2 を、アプリも自分のマシンで起動する場合は手順 3 を行う。
 
-アプリ自身は `llama.cpp` を同梱も起動もしないため、ローカルで翻訳する場合は次の二つを別々に用意する。
-
-1. `llama.cpp` サーバとモデル
-2. Instant Translator のアプリ
+アプリ自身は `llama.cpp` を同梱も起動もしないため、ローカルで翻訳する場合は `llama.cpp` サーバとモデルを別に用意する。
 
 ## 前提
 
-- Apple Silicon の Mac。
-- 単一利用者での利用。
-- Node.js `^20.19.0 || >=22.12.0` と npm。
+- Apple Silicon の Mac（`llama.cpp` を使う場合）。
+- Node.js `>=22.19.0` と npm（アプリを自分のマシンで起動する場合）。
 - Homebrew（`llama.cpp` を導入する場合）。
 
 ## 1. llama.cpp を導入する
