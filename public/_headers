@@ -2,7 +2,3 @@
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src https://openrouter.ai; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-
-/assets/*
-  ! Cache-Control
-  Cache-Control: public, max-age=31536000, immutable
