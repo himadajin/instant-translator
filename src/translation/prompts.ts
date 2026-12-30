@@ -1,9 +1,4 @@
-import type {
-  ChatMessage,
-  Language,
-  SourceLanguage,
-  Tone,
-} from './types'
+import type { ChatMessage, Language, SourceLanguage, Tone } from './types'
 
 const LANGUAGE_PROMPT_NAMES: Record<Language, string> = {
   japanese: 'Japanese',

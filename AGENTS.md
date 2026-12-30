@@ -22,6 +22,7 @@ Instant Translator is a quick response text translation web app.
   confirm which one to fix.
 
 ## Commits, issues, and pull requests
+
 Issue titles, PR titles, and commit messages share the same format.
 Each is a concise English one-liner following Conventional Commits,
 e.g. `feat(translation): add automatic detection`, `fix(workspace): restore saved work`.
