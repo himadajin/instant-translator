@@ -15,12 +15,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { visuallyHidden } from '@mui/utils'
 import { TARGET_LANGUAGE_OPTIONS } from './languages'
 import { TONE_OPTIONS } from './types'
-import type {
-  Language,
-  SourceLanguage,
-  Tone,
-  TranslationStatus,
-} from './types'
+import type { Language, SourceLanguage, Tone, TranslationStatus } from './types'
 import { BODY_TEXT_SX } from './bodyText'
 
 const COPIED_LABEL_DURATION_MS = 2000
