@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import Box from '@mui/material/Box'
 import Container from '@mui/material/Container'
 import Stack from '@mui/material/Stack'
 import { Header } from './Header'
+import { ProfileSettingsDialog } from './ProfileSettingsDialog'
 import { SourcePane } from './SourcePane'
 import { TranslationPane } from './TranslationPane'
-import type { WorkspaceProps } from './types'
+import type { ProfileDraft, WorkspaceProps } from './types'
 
 /**
  * The single translation workspace screen. Renders the identity row, the
@@ -45,6 +47,14 @@ export function Workspace({
   onCopy,
   onRetry,
 }: WorkspaceProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [setupDraft, setSetupDraft] = useState<ProfileDraft | null>(null)
+
+  const openSettings = (draft: ProfileDraft | null) => {
+    setSetupDraft(draft)
+    setSettingsOpen(true)
+  }
+
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <Header
@@ -52,9 +62,7 @@ export function Workspace({
         profiles={profiles}
         selectedProfileId={selectedProfileId}
         onProfileSelect={onProfileSelect}
-        onProfileAdd={onProfileAdd}
-        onProfileUpdate={onProfileUpdate}
-        onProfileDelete={onProfileDelete}
+        onSettingsOpen={() => openSettings(null)}
       />
       <Container
         maxWidth="lg"
@@ -100,9 +108,19 @@ export function Workspace({
             onToneChange={onToneChange}
             onCopy={onCopy}
             onRetry={onRetry}
+            onSetup={openSettings}
           />
         </Stack>
       </Container>
+      <ProfileSettingsDialog
+        open={settingsOpen}
+        setupDraft={setupDraft}
+        onClose={() => setSettingsOpen(false)}
+        profiles={profiles}
+        onProfileAdd={onProfileAdd}
+        onProfileUpdate={onProfileUpdate}
+        onProfileDelete={onProfileDelete}
+      />
     </Box>
   )
 }

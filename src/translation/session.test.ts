@@ -8,10 +8,9 @@ import {
 } from './constants'
 import { createSession } from './session'
 import type { Inference } from './inference'
-import type { ProfileState } from './profiles'
+import { LOCAL_PROFILE_DRAFT, type ProfileState } from './profiles'
 import type { ConnectionStatus, KeyValueStorage, WorkState } from './types'
 
-// The seeded default profile targets the local llama-server.
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8080/v1'
 const MODELS_URL = `${DEFAULT_BASE_URL}/models`
 const CHAT_COMPLETIONS_URL = `${DEFAULT_BASE_URL}/chat/completions`
@@ -29,6 +28,26 @@ function memoryStorage(initial?: Record<string, string>): KeyValueStorage {
       data.delete(key)
     },
   }
+}
+
+const savedProfiles: ProfileState = {
+  profiles: [
+    {
+      id: 'local',
+      name: 'llama.cpp (ローカル)',
+      baseUrl: DEFAULT_BASE_URL,
+      apiKey: '',
+      model: '',
+      parameters: { temperature: 0.7 },
+    },
+  ],
+  selectedId: 'local',
+}
+
+function storageWithProfile(): KeyValueStorage {
+  return memoryStorage({
+    [PROFILES_STORAGE_KEY]: JSON.stringify(savedProfiles),
+  })
 }
 
 function sseChunk(text: string): Uint8Array {
@@ -156,7 +175,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -189,7 +208,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -214,7 +233,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -257,7 +276,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -282,7 +301,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -313,7 +332,7 @@ describe('Session', () => {
   })
 
   it('invalidates in-flight chunks as soon as the source changes, before the next request starts', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -347,7 +366,7 @@ describe('Session', () => {
   })
 
   it('6. grows the translation while streaming and persists only the completed text', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -389,7 +408,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -426,7 +445,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -446,7 +465,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
 
@@ -467,7 +486,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     session.setTargetLanguage('japanese')
@@ -491,7 +510,7 @@ describe('Session', () => {
   })
 
   it('8. clear removes source, translation, and saved texts, and keeps the cleared source for one restore; restore loads completed work state only', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -588,7 +607,10 @@ describe('Session', () => {
       },
     )
 
-    const session = createSession({ fetch: fetchFn, storage: memoryStorage() })
+    const session = createSession({
+      fetch: fetchFn,
+      storage: storageWithProfile(),
+    })
     await flush()
 
     session.setSource(japaneseSource)
@@ -621,7 +643,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -646,7 +668,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -672,7 +694,7 @@ describe('Session', () => {
   it('starts with idiomatic disabled and standard tone', async () => {
     const session = createSession({
       fetch: createFetchHarness().fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     expect(session.getSnapshot().idiomatic).toBe(false)
@@ -683,7 +705,7 @@ describe('Session', () => {
   })
 
   it('restores an old completed result as non-current and retranslates a newer source', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -722,7 +744,7 @@ describe('Session', () => {
   })
 
   it('restores an exact completed provenance without requesting another translation', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const firstHarness = createFetchHarness()
     const first = createSession({ fetch: firstHarness.fetchFn, storage })
     await flush()
@@ -750,7 +772,7 @@ describe('Session', () => {
   })
 
   it('does not request a restored over-limit source', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const firstHarness = createFetchHarness()
     const first = createSession({ fetch: firstHarness.fetchFn, storage })
     await flush()
@@ -782,7 +804,7 @@ describe('Session', () => {
   })
 
   it('treats a [DONE]-only stream after a completion as a translation failure', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -810,7 +832,7 @@ describe('Session', () => {
   })
 
   it('treats a first [DONE]-only stream as a translation failure without completed text', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const harness = createFetchHarness()
     const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
@@ -858,7 +880,7 @@ describe('Session', () => {
   ])(
     'does not complete or save a partial translation when the stream $name',
     async ({ end, status }) => {
-      const storage = memoryStorage()
+      const storage = storageWithProfile()
       const harness = createFetchHarness()
       const session = createSession({ fetch: harness.fetchFn, storage })
       await flush()
@@ -894,7 +916,7 @@ describe('Session', () => {
     const harness = createFetchHarness()
     const session = createSession({
       fetch: harness.fetchFn,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     expect(harness.urls.filter((url) => url === MODELS_URL)).toHaveLength(1)
@@ -913,7 +935,7 @@ describe('Session', () => {
     }
     const session = createSession({
       inference,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     const newerCheck = session.checkConnection()
@@ -936,7 +958,7 @@ describe('Session', () => {
     }
     const session = createSession({
       inference,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     session.setSource(japaneseSource)
@@ -961,7 +983,7 @@ describe('Session', () => {
     }
     const session = createSession({
       inference,
-      storage: memoryStorage(),
+      storage: storageWithProfile(),
     })
     await flush()
     const latestSource = '最新の原文です。'
@@ -975,38 +997,69 @@ describe('Session', () => {
     session.dispose()
   })
 
-  it('seeds a default llama.cpp profile, persists it, and restores it with the same id', async () => {
+  it('sends nothing and keeps the source until the first profile is saved', async () => {
     const storage = memoryStorage()
-    const session = createSession({
-      fetch: createFetchHarness().fetchFn,
-      storage,
-    })
+    const harness = createFetchHarness()
+    const session = createSession({ fetch: harness.fetchFn, storage })
     await flush()
-    const snapshot = session.getSnapshot()
-    expect(snapshot.profiles).toHaveLength(1)
-    expect(snapshot.profiles[0]?.baseUrl).toBe(DEFAULT_BASE_URL)
-    expect(snapshot.profiles[0]?.apiKey).toBe('')
-    expect(snapshot.profiles[0]?.model).toBe('')
-    expect(snapshot.profiles[0]?.parameters).toEqual({
-      temperature: 0.7,
-      top_p: 0.6,
-      top_k: 20,
-      repeat_penalty: 1.05,
-    })
-    expect(snapshot.selectedProfileId).toBe(snapshot.profiles[0]?.id)
-    const saved = JSON.parse(
-      storage.getItem(PROFILES_STORAGE_KEY) ?? 'null',
-    ) as ProfileState
-    expect(saved.selectedId).toBe(snapshot.selectedProfileId)
+    expect(session.getSnapshot().profiles).toEqual([])
+    expect(session.getSnapshot().selectedProfileId).toBeNull()
+    expect(session.getSnapshot().connectionStatus).toBe('unconfigured')
+
+    session.setSource(japaneseSource)
+    session.setTone('chat')
+    session.retry()
+    await session.checkConnection()
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2)
+    await flush()
+    expect(session.getSnapshot().source).toBe(japaneseSource)
+    expect(session.getSnapshot().translationStatus).toBe('idle')
     session.dispose()
 
-    const restored = createSession({
-      fetch: createFetchHarness().fetchFn,
-      storage,
-    })
+    const restored = createSession({ fetch: harness.fetchFn, storage })
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2)
     await flush()
-    expect(restored.getSnapshot().selectedProfileId).toBe(saved.selectedId)
+    expect(restored.getSnapshot().source).toBe(japaneseSource)
+    expect(restored.getSnapshot().translationStatus).toBe('idle')
+    expect(harness.urls).toEqual([])
+    expect(storage.getItem(PROFILES_STORAGE_KEY)).toBeNull()
     restored.dispose()
+  })
+
+  it('selects the first saved profile, checks it, and translates the waiting source', async () => {
+    const storage = memoryStorage()
+    const harness = createFetchHarness()
+    const session = createSession({ fetch: harness.fetchFn, storage })
+    session.setSource(japaneseSource)
+
+    session.addProfile(LOCAL_PROFILE_DRAFT)
+    const [profile] = session.getSnapshot().profiles
+    expect(profile).toMatchObject(LOCAL_PROFILE_DRAFT)
+    expect(session.getSnapshot().selectedProfileId).toBe(profile?.id)
+    expect(JSON.parse(storage.getItem(PROFILES_STORAGE_KEY) ?? '')).toEqual({
+      profiles: [profile],
+      selectedId: profile?.id,
+    })
+
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    await flush()
+    expect(harness.urls).toEqual([MODELS_URL, CHAT_COMPLETIONS_URL])
+    expect(requestedSource(harness.completions[0])).toBe(japaneseSource)
+    session.dispose()
+  })
+
+  it('restores saved profiles unchanged and checks the selected one', async () => {
+    const storage = storageWithProfile()
+    const before = storage.getItem(PROFILES_STORAGE_KEY)
+    const harness = createFetchHarness()
+    const session = createSession({ fetch: harness.fetchFn, storage })
+    await flush()
+    expect(session.getSnapshot().profiles).toEqual(savedProfiles.profiles)
+    expect(session.getSnapshot().selectedProfileId).toBe('local')
+    expect(session.getSnapshot().connectionStatus).toBe('ready')
+    expect(harness.urls).toEqual([MODELS_URL])
+    expect(storage.getItem(PROFILES_STORAGE_KEY)).toBe(before)
+    session.dispose()
   })
 
   it('checks the new profile and retranslates the current source when switching profiles', async () => {
@@ -1022,7 +1075,7 @@ describe('Session', () => {
         yield 'Hello'
       },
     }
-    const session = createSession({ inference, storage: memoryStorage() })
+    const session = createSession({ inference, storage: storageWithProfile() })
     await flush()
     session.setSource(japaneseSource)
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
@@ -1061,7 +1114,10 @@ describe('Session', () => {
       }
       return new Response('unauthorized', { status: 401 })
     })
-    const session = createSession({ fetch: fetchFn, storage: memoryStorage() })
+    const session = createSession({
+      fetch: fetchFn,
+      storage: storageWithProfile(),
+    })
     await flush()
     session.setSource(japaneseSource)
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
@@ -1073,7 +1129,7 @@ describe('Session', () => {
   })
 
   it('updates and deletes profiles, keeping at least one and reselecting after deletion', async () => {
-    const storage = memoryStorage()
+    const storage = storageWithProfile()
     const calls: string[] = []
     const inference: Inference = {
       checkHealth: vi.fn(async (profile): Promise<ConnectionStatus> => {
@@ -1086,7 +1142,7 @@ describe('Session', () => {
     }
     const session = createSession({ inference, storage })
     await flush()
-    const defaultId = session.getSnapshot().selectedProfileId
+    const defaultId = savedProfiles.selectedId
 
     session.addProfile({
       name: 'OpenAI',

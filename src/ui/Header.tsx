@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import AppBar from '@mui/material/AppBar'
 import Chip from '@mui/material/Chip'
 import Container from '@mui/material/Container'
@@ -13,8 +12,7 @@ import DarkModeIcon from '@mui/icons-material/DarkMode'
 import LightModeIcon from '@mui/icons-material/LightMode'
 import SettingsIcon from '@mui/icons-material/Settings'
 import { useColorScheme } from '@mui/material/styles'
-import { ProfileSettingsDialog } from './ProfileSettingsDialog'
-import type { ConnectionStatus, Profile, ProfileDraft } from './types'
+import type { ConnectionStatus, Profile } from './types'
 
 const STATUS_CHIP: Partial<Record<ConnectionStatus, string>> = {
   unavailable: '未接続',
@@ -43,20 +41,15 @@ export function Header({
   profiles,
   selectedProfileId,
   onProfileSelect,
-  onProfileAdd,
-  onProfileUpdate,
-  onProfileDelete,
+  onSettingsOpen,
 }: {
   connectionStatus: ConnectionStatus
   profiles: readonly Profile[]
-  selectedProfileId: string
+  selectedProfileId: string | null
   onProfileSelect: (id: string) => void
-  onProfileAdd: (draft: ProfileDraft) => void
-  onProfileUpdate: (id: string, draft: ProfileDraft) => void
-  onProfileDelete: (id: string) => void
+  onSettingsOpen: () => void
 }) {
   const statusLabel = STATUS_CHIP[connectionStatus]
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <AppBar position="static" color="default" elevation={0}>
@@ -80,7 +73,7 @@ export function Header({
               spacing={1}
               sx={{ alignItems: 'center', minWidth: 0 }}
             >
-              {profiles.length > 0 && (
+              {selectedProfileId !== null && (
                 <FormControl
                   size="small"
                   sx={{ minWidth: { xs: 120, sm: 160 }, maxWidth: 240 }}
@@ -100,7 +93,7 @@ export function Header({
               )}
               <IconButton
                 aria-label="プロファイル設定を開く"
-                onClick={() => setSettingsOpen(true)}
+                onClick={onSettingsOpen}
               >
                 <SettingsIcon />
               </IconButton>
@@ -119,14 +112,6 @@ export function Header({
           </Stack>
         </Toolbar>
       </Container>
-      <ProfileSettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        profiles={profiles}
-        onProfileAdd={onProfileAdd}
-        onProfileUpdate={onProfileUpdate}
-        onProfileDelete={onProfileDelete}
-      />
     </AppBar>
   )
 }

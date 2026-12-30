@@ -13,9 +13,16 @@ import Typography from '@mui/material/Typography'
 import CheckIcon from '@mui/icons-material/Check'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { visuallyHidden } from '@mui/utils'
+import { ProfileSetup } from './ProfileSetup'
 import { TARGET_LANGUAGE_OPTIONS } from './languages'
 import { TONE_OPTIONS } from './types'
-import type { Language, SourceLanguage, Tone, TranslationStatus } from './types'
+import type {
+  Language,
+  ProfileDraft,
+  SourceLanguage,
+  Tone,
+  TranslationStatus,
+} from './types'
 import { BODY_TEXT_SX } from './bodyText'
 
 const COPIED_LABEL_DURATION_MS = 2000
@@ -24,6 +31,7 @@ const COPIED_LABEL_DURATION_MS = 2000
 // token). `pending` and `streaming` share the same text so entering
 // `streaming` does not trigger a second "started" announcement.
 const STATUS_ANNOUNCEMENT: Partial<Record<TranslationStatus, string>> = {
+  setupRequired: '推論先の設定が必要です',
   pending: '翻訳を開始しました',
   streaming: '翻訳を開始しました',
   done: '翻訳が完了しました',
@@ -47,6 +55,7 @@ export function TranslationPane({
   onToneChange,
   onCopy,
   onRetry,
+  onSetup,
 }: {
   translationStatus: TranslationStatus
   translatedText: string
@@ -61,6 +70,7 @@ export function TranslationPane({
   onToneChange: (tone: Tone) => void
   onCopy: () => void | Promise<void>
   onRetry: () => void
+  onSetup: (draft: ProfileDraft) => void
 }) {
   const [isCopied, setIsCopied] = useState(false)
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -176,6 +186,7 @@ export function TranslationPane({
           previousTranslatedText,
           inputLimit,
           onRetry,
+          onSetup,
         })}
       </Box>
 
@@ -221,12 +232,14 @@ function renderBody({
   previousTranslatedText,
   inputLimit,
   onRetry,
+  onSetup,
 }: {
   translationStatus: TranslationStatus
   translatedText: string
   previousTranslatedText?: string
   inputLimit: number
   onRetry: () => void
+  onSetup: (draft: ProfileDraft) => void
 }) {
   const retryAction = (
     <Button color="inherit" size="small" onClick={onRetry}>
@@ -245,6 +258,8 @@ function renderBody({
   )
 
   switch (translationStatus) {
+    case 'setupRequired':
+      return <ProfileSetup onSelect={onSetup} />
     case 'idle':
       return placeholder
     case 'pending':

@@ -17,14 +17,16 @@ import type {
 export type { Language, Profile, ProfileDraft, SourceLanguage, Tone }
 
 export type ConnectionStatus =
-  'ready' | 'checking' | 'unavailable' | 'auth-failed'
+  'unconfigured' | 'ready' | 'checking' | 'unavailable' | 'auth-failed'
 
 /**
  * The translation pane's display state. `idle` covers both "no source text
  * yet"; waiting for the debounce before a translation starts is represented
  * by `pending` so the pane can show a dimmed previous result per ui.md.
+ * `setupRequired` means no profile is registered yet.
  */
 export type TranslationStatus =
+  | 'setupRequired'
   | 'idle'
   | 'pending'
   | 'streaming'
@@ -50,10 +52,10 @@ export interface WorkspaceProps {
   /** Current connection state to the selected profile's inference target. */
   connectionStatus: ConnectionStatus
 
-  /** Registered profiles, in registration order. Never empty once loaded. */
+  /** Registered profiles, in registration order. Empty until the first save. */
   profiles: readonly Profile[]
-  /** Id of the profile used for translation. */
-  selectedProfileId: string
+  /** Id of the profile used for translation, null while none is registered. */
+  selectedProfileId: string | null
   onProfileSelect: (id: string) => void
   onProfileAdd: (draft: ProfileDraft) => void
   onProfileUpdate: (id: string, draft: ProfileDraft) => void
