@@ -53,6 +53,14 @@ function createStream() {
     push(text: string) {
       controller?.enqueue(sseChunk(text))
     },
+    send(payload: unknown) {
+      controller?.enqueue(
+        new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`),
+      )
+    },
+    close() {
+      controller?.close()
+    },
     done() {
       controller?.enqueue(sseDone())
       controller?.close()
@@ -820,6 +828,67 @@ describe('Session', () => {
     expect(saved.completedSource).toBe('')
     session.dispose()
   })
+
+  it.each<{
+    name: string
+    end: (stream: ReturnType<typeof createStream>) => void
+    status: string
+  }>([
+    {
+      name: 'closes without [DONE]',
+      end: (stream) => stream.close(),
+      status: 'connection-failed',
+    },
+    {
+      name: 'is truncated by the length limit',
+      end: (stream) => {
+        stream.send({ choices: [{ delta: {}, finish_reason: 'length' }] })
+        stream.done()
+      },
+      status: 'translation-failed',
+    },
+    {
+      name: 'reports an error midway',
+      end: (stream) => {
+        stream.send({ error: { code: 500, message: 'boom' } })
+        stream.done()
+      },
+      status: 'translation-failed',
+    },
+  ])(
+    'does not complete or save a partial translation when the stream $name',
+    async ({ end, status }) => {
+      const storage = memoryStorage()
+      const harness = createFetchHarness()
+      const session = createSession({ fetch: harness.fetchFn, storage })
+      await flush()
+      session.setSource(japaneseSource)
+      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+      await flush()
+      harness.streams[0]?.push('Hello')
+      harness.streams[0]?.done()
+      await flush()
+      expect(session.getSnapshot().translationStatus).toBe('complete')
+
+      const newerSource = 'ありがとうございます。'
+      session.setSource(newerSource)
+      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+      await flush()
+      harness.streams[1]?.push('Tha')
+      end(harness.streams[1]!)
+      await flush()
+
+      expect(session.getSnapshot().translationStatus).toBe(status)
+      expect(session.getSnapshot().source).toBe(newerSource)
+      const saved = JSON.parse(
+        storage.getItem(STORAGE_KEY) ?? '{}',
+      ) as WorkState
+      expect(saved.source).toBe(newerSource)
+      expect(saved.completedTranslation).toBe('Hello')
+      expect(saved.completedSource).toBe(japaneseSource)
+      session.dispose()
+    },
+  )
 
   it('starts exactly one initial health check', async () => {
     const harness = createFetchHarness()

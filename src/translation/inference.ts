@@ -116,6 +116,9 @@ export function isAbortError(error: unknown): boolean {
   )
 }
 
+const DONE_MARKER = '[DONE]'
+
+// Returns normally only when the stream reports a complete translation.
 async function* readSseContent(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<string> {
@@ -139,22 +142,30 @@ async function* readSseContent(
 
       const { done, value } = result
       if (done) {
-        break
+        // The final line may arrive without a trailing newline.
+        if (dataFromSseLine(buffer + decoder.decode()) === DONE_MARKER) {
+          return
+        }
+        throw new ConnectionError('stream ended before completion')
       }
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
 
       for (const line of lines) {
-        const content = contentFromSseLine(line)
-        if (content === null) {
+        const data = dataFromSseLine(line)
+        if (data === '') {
           continue
         }
-        if (content === undefined) {
+        if (data === DONE_MARKER) {
           return
         }
+        const { content, truncated } = parseChunk(data)
         if (content.length > 0) {
           yield content
+        }
+        if (truncated) {
+          throw new TranslationError('output truncated by the length limit')
         }
       }
     }
@@ -163,19 +174,12 @@ async function* readSseContent(
   }
 }
 
-function contentFromSseLine(line: string): string | null | undefined {
-  const trimmed = line.replace(/\r$/, '').trim()
-  if (!trimmed.startsWith('data:')) {
-    return null
-  }
-  const data = trimmed.slice('data:'.length).trim()
-  if (data === '[DONE]') {
-    return undefined
-  }
-  if (data === '') {
-    return null
-  }
+function dataFromSseLine(line: string): string {
+  const trimmed = line.trim()
+  return trimmed.startsWith('data:') ? trimmed.slice('data:'.length).trim() : ''
+}
 
+function parseChunk(data: string): { content: string; truncated: boolean } {
   let parsed: unknown
   try {
     parsed = JSON.parse(data)
@@ -187,17 +191,18 @@ function contentFromSseLine(line: string): string | null | undefined {
     throw new TranslationError('malformed stream')
   }
 
-  const content = (
-    parsed as {
-      choices?: Array<{ delta?: { content?: unknown } }>
-    }
-  ).choices?.[0]?.delta?.content
-
-  if (content === undefined || content === null) {
-    return null
+  const chunk = parsed as {
+    error?: unknown
+    choices?: Array<{ delta?: { content?: unknown }; finish_reason?: unknown }>
   }
+  if (chunk.error !== undefined && chunk.error !== null) {
+    throw new TranslationError('inference reported an error during the stream')
+  }
+
+  const choice = chunk.choices?.[0]
+  const content = choice?.delta?.content ?? ''
   if (typeof content !== 'string') {
     throw new TranslationError('malformed stream')
   }
-  return content
+  return { content, truncated: choice?.finish_reason === 'length' }
 }
