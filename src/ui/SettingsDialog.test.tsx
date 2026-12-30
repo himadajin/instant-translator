@@ -32,6 +32,25 @@ describe('SettingsDialog', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['', 'or-key'])(
+    'explains how data is handled before the API key field (saved key: "%s")',
+    (apiKey) => {
+      const { field } = renderDialog(apiKey)
+      const dialog = screen.getByRole('dialog')
+      const notice = document.getElementById(
+        dialog.getAttribute('aria-describedby')!,
+      )!
+
+      expect(notice.textContent).toContain('OpenRouter へ直接送られ')
+      expect(notice.textContent).toContain('このブラウザの中に保存されます')
+      expect(notice.textContent).toContain('共用の端末では')
+      expect(
+        notice.compareDocumentPosition(field) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    },
+  )
+
   it('saves with the Enter key', async () => {
     const user = userEvent.setup()
     const { props, field } = renderDialog('')
