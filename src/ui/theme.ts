@@ -11,6 +11,6 @@ export const theme = createTheme({
   // overridden by the in-app mode toggle.
   cssVariables: { colorSchemeSelector: 'data' },
   typography: {
-    fontFamily: 'Roboto, "Noto Sans JP", sans-serif',
+    fontFamily: '"Roboto Variable", "Noto Sans JP Variable", sans-serif',
   },
 })
