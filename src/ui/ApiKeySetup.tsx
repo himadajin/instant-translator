@@ -13,7 +13,7 @@ export function ApiKeySetup({ onSetup }: { onSetup: () => void }) {
         API キーを設定する
       </Button>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        原文と訳文は OpenRouter へ送られます。
+        原文は OpenRouter へ送られます。
       </Typography>
     </Stack>
   )

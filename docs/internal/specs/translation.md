@@ -21,7 +21,7 @@ Instant Translator の振る舞いの正本。画面の見た目は [UI 仕様](
   （[ADR 0004](../../adr/0004-hosted-app-keeps-keys-in-browser.md)）。
 - 翻訳は、アプリが定めた対応モデルのうち利用者が選択中のものを、OpenRouter を通して使って行う
   （[ADR 0005](../../adr/0005-fixed-openrouter-models.md)）。
-- アカウント、外部同期を使わない。原文と訳文を送る相手は OpenRouter だけとする。
+- アカウント、外部同期を使わない。原文を送る相手は OpenRouter だけとする。
 - 原文と訳文の 2 ペイン、原文言語と訳文言語の選択、入力消去、結果コピーを
   基礎的な操作モデルとする。
 - 翻訳と、必要に応じた意訳を素早く行うことがアプリの本質である。
@@ -173,7 +173,7 @@ Instant Translator の振る舞いの正本。画面の見た目は [UI 仕様](
 
 ## 信頼性とプライバシー
 
-- 原文と訳文を送る相手は OpenRouter だけとする。OpenRouter は選択中のモデルの提供元へ転送する。
+- 原文を送る相手は OpenRouter だけとする。OpenRouter は選択中のモデルの提供元へ原文を転送する。
   それ以外の外部サービスへ翻訳内容を送信しない。
 - API キーは端末内（ブラウザの localStorage）だけに保存し、OpenRouter 以外へ送らない。
 - ビルド結果には、配信時に付ける HTTP ヘッダーを Cloudflare Workers の Static Assets の形式で定めた
