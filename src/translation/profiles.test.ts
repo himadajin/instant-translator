@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createDefaultProfileState,
+  LOCAL_PROFILE_DRAFT,
   mergeParameters,
   normalizeBaseUrl,
   parseParametersJson,
@@ -10,20 +10,18 @@ import {
 } from './profiles'
 
 describe('Profiles', () => {
-  it('seeds a single local llama.cpp profile with the Hy-MT2 sampling values', () => {
-    const state = createDefaultProfileState()
-    expect(state.profiles).toHaveLength(1)
-    const profile = state.profiles[0]!
-    expect(state.selectedId).toBe(profile.id)
-    expect(profile.name).toBe('llama.cpp (ローカル)')
-    expect(profile.baseUrl).toBe('http://127.0.0.1:8080/v1')
-    expect(profile.apiKey).toBe('')
-    expect(profile.model).toBe('')
-    expect(profile.parameters).toEqual({
-      temperature: 0.7,
-      top_p: 0.6,
-      top_k: 20,
-      repeat_penalty: 1.05,
+  it('offers the Hy-MT2 sampling values for a local llama.cpp profile', () => {
+    expect(LOCAL_PROFILE_DRAFT).toEqual({
+      name: 'llama.cpp (ローカル)',
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      apiKey: '',
+      model: '',
+      parameters: {
+        temperature: 0.7,
+        top_p: 0.6,
+        top_k: 20,
+        repeat_penalty: 1.05,
+      },
     })
   })
 

@@ -18,11 +18,14 @@ const INITIAL_SNAPSHOT: SessionSnapshot = {
   sourceLength: 0,
   overLimit: false,
   profiles: [],
-  selectedProfileId: '',
+  selectedProfileId: null,
   canRestoreCleared: false,
 }
 
 function mapTranslationStatus(snapshot: SessionSnapshot): UiTranslationStatus {
+  if (snapshot.connectionStatus === 'unconfigured') {
+    return 'setupRequired'
+  }
   if (snapshot.overLimit) {
     return 'overLimit'
   }

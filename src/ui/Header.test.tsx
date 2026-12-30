@@ -12,18 +12,16 @@ function renderHeader(connectionStatus: ConnectionStatus) {
     <Header
       connectionStatus={connectionStatus}
       profiles={[]}
-      selectedProfileId=""
+      selectedProfileId={null}
       onProfileSelect={vi.fn()}
-      onProfileAdd={vi.fn()}
-      onProfileUpdate={vi.fn()}
-      onProfileDelete={vi.fn()}
+      onSettingsOpen={vi.fn()}
     />,
   )
 }
 
 describe('Header', () => {
-  it('shows no connection status while the connection is healthy', () => {
-    for (const status of ['ready', 'checking'] as const) {
+  it('shows no connection status unless the connection has a problem', () => {
+    for (const status of ['unconfigured', 'ready', 'checking'] as const) {
       renderHeader(status)
       expect(screen.queryByRole('status')).toBeNull()
       cleanup()

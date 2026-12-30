@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProfileSettingsDialog } from './ProfileSettingsDialog'
+import { OPENROUTER_PROFILE_DRAFT } from '../translation'
 import type { Profile } from './types'
 
 afterEach(cleanup)
@@ -28,6 +29,7 @@ function renderDialog(
 ) {
   const props: Parameters<typeof ProfileSettingsDialog>[0] = {
     open: true,
+    setupDraft: null,
     onClose: vi.fn(),
     profiles: [localProfile],
     onProfileAdd: vi.fn(),
@@ -167,6 +169,43 @@ describe('ProfileSettingsDialog', () => {
     const draft = onProfileAdd.mock.calls[0]?.[0] as Profile
     expect(draft.name).toBe('llama.cpp (ローカル) のコピー')
     expect(draft.parameters).toEqual(localProfile.parameters)
+  })
+
+  it('opens on a prefilled add form for setup and closes once saved', async () => {
+    const user = userEvent.setup()
+    const { props } = renderDialog({
+      profiles: [],
+      setupDraft: OPENROUTER_PROFILE_DRAFT,
+    })
+
+    await user.type(screen.getByLabelText('API キー'), 'or-key')
+    await user.type(
+      screen.getByRole('textbox', { name: 'モデル名' }),
+      'some/model',
+    )
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(props.onProfileAdd).toHaveBeenCalledWith({
+      name: 'OpenRouter',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: 'or-key',
+      model: 'some/model',
+      parameters: {},
+    })
+    expect(props.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns to the setup choices when the setup form is cancelled', async () => {
+    const user = userEvent.setup()
+    const { props } = renderDialog({
+      profiles: [],
+      setupDraft: OPENROUTER_PROFILE_DRAFT,
+    })
+
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }))
+
+    expect(props.onProfileAdd).not.toHaveBeenCalled()
+    expect(props.onClose).toHaveBeenCalledTimes(1)
   })
 
   it('cancelling a duplicate leaves nothing behind', async () => {

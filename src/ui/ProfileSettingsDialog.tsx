@@ -65,8 +65,8 @@ function emptyFormState(): FormState {
   }
 }
 
-function formStateFor(profile: Profile): FormState {
-  const { fields, extra } = splitParameters(profile.parameters)
+function addFormStateFor(draft: ProfileDraft): FormState {
+  const { fields, extra } = splitParameters(draft.parameters)
   const sampling = { ...EMPTY_SAMPLING }
   for (const key of SAMPLING_FIELD_KEYS) {
     const value = fields[key]
@@ -75,23 +75,23 @@ function formStateFor(profile: Profile): FormState {
     }
   }
   return {
-    id: profile.id,
-    name: profile.name,
-    baseUrl: profile.baseUrl,
-    apiKey: profile.apiKey,
-    model: profile.model,
+    id: null,
+    name: draft.name,
+    baseUrl: draft.baseUrl,
+    apiKey: draft.apiKey,
+    model: draft.model,
     sampling,
     extraText:
       Object.keys(extra).length === 0 ? '' : JSON.stringify(extra, null, 2),
   }
 }
 
+function editFormStateFor(profile: Profile): FormState {
+  return { ...addFormStateFor(profile), id: profile.id }
+}
+
 function duplicateFormStateFor(profile: Profile): FormState {
-  return {
-    ...formStateFor(profile),
-    id: null,
-    name: `${profile.name} のコピー`,
-  }
+  return addFormStateFor({ ...profile, name: `${profile.name} のコピー` })
 }
 
 function validate(form: FormState): {
@@ -150,32 +150,49 @@ function validate(form: FormState): {
   }
 }
 
-export function ProfileSettingsDialog({
-  open,
-  onClose,
-  profiles,
-  onProfileAdd,
-  onProfileUpdate,
-  onProfileDelete,
-}: {
-  open: boolean
+type ContentProps = {
+  /** Opens directly on an add form with these values instead of the list. */
+  setupDraft: ProfileDraft | null
   onClose: () => void
   profiles: readonly Profile[]
   onProfileAdd: (draft: ProfileDraft) => void
   onProfileUpdate: (id: string, draft: ProfileDraft) => void
   onProfileDelete: (id: string) => void
-}) {
-  const [form, setForm] = useState<FormState | null>(null)
+}
+
+export function ProfileSettingsDialog({
+  open,
+  ...contentProps
+}: ContentProps & { open: boolean }) {
+  // Dialog unmounts its children once closed, so every opening starts from
+  // fresh form state.
+  return (
+    <Dialog open={open} onClose={contentProps.onClose} fullWidth maxWidth="sm">
+      <ProfileSettingsContent {...contentProps} />
+    </Dialog>
+  )
+}
+
+function ProfileSettingsContent({
+  setupDraft,
+  onClose,
+  profiles,
+  onProfileAdd,
+  onProfileUpdate,
+  onProfileDelete,
+}: ContentProps) {
+  const [form, setForm] = useState<FormState | null>(() =>
+    setupDraft === null ? null : addFormStateFor(setupDraft),
+  )
   const [errors, setErrors] = useState<FormErrors>({})
 
   const closeForm = () => {
+    if (setupDraft !== null) {
+      onClose()
+      return
+    }
     setForm(null)
     setErrors({})
-  }
-
-  const handleClose = () => {
-    closeForm()
-    onClose()
   }
 
   const handleSave = () => {
@@ -216,11 +233,16 @@ export function ProfileSettingsDialog({
     }
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
+    <>
       <DialogTitle>プロファイル設定</DialogTitle>
       {form === null ? (
         <>
           <DialogContent>
+            {profiles.length === 0 && (
+              <Typography sx={{ color: 'text.secondary' }}>
+                登録されたプロファイルはありません
+              </Typography>
+            )}
             <List disablePadding>
               {profiles.map((profile) => (
                 <ListItem
@@ -230,7 +252,7 @@ export function ProfileSettingsDialog({
                     <Stack direction="row" spacing={0.5}>
                       <IconButton
                         aria-label={`${profile.name} を編集`}
-                        onClick={() => setForm(formStateFor(profile))}
+                        onClick={() => setForm(editFormStateFor(profile))}
                       >
                         <EditIcon fontSize="small" />
                       </IconButton>
@@ -270,7 +292,7 @@ export function ProfileSettingsDialog({
             >
               プロファイルを追加
             </Button>
-            <Button onClick={handleClose}>閉じる</Button>
+            <Button onClick={onClose}>閉じる</Button>
           </DialogActions>
         </>
       ) : (
@@ -360,6 +382,6 @@ export function ProfileSettingsDialog({
           </DialogActions>
         </>
       )}
-    </Dialog>
+    </>
   )
 }

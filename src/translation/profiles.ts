@@ -92,24 +92,29 @@ export function createProfileId(): string {
   return crypto.randomUUID()
 }
 
+// Starting values for the first profile, offered while none is registered.
+export const OPENROUTER_PROFILE_DRAFT: ProfileDraft = {
+  name: 'OpenRouter',
+  baseUrl: 'https://openrouter.ai/api/v1',
+  apiKey: '',
+  model: '',
+  parameters: {},
+}
+
 // Hy-MT2 model card (Hugging Face): temperature 0.7, top_p 0.6, top_k 20,
 // repetition_penalty 1.05. llama.cpp's OpenAI-compatible body uses
 // repeat_penalty for that last value.
-export function createDefaultProfileState(): ProfileState {
-  const profile: Profile = {
-    id: createProfileId(),
-    name: 'llama.cpp (ローカル)',
-    baseUrl: 'http://127.0.0.1:8080/v1',
-    apiKey: '',
-    model: '',
-    parameters: {
-      temperature: 0.7,
-      top_p: 0.6,
-      top_k: 20,
-      repeat_penalty: 1.05,
-    },
-  }
-  return { profiles: [profile], selectedId: profile.id }
+export const LOCAL_PROFILE_DRAFT: ProfileDraft = {
+  name: 'llama.cpp (ローカル)',
+  baseUrl: 'http://127.0.0.1:8080/v1',
+  apiKey: '',
+  model: '',
+  parameters: {
+    temperature: 0.7,
+    top_p: 0.6,
+    top_k: 20,
+    repeat_penalty: 1.05,
+  },
 }
 
 export function normalizeBaseUrl(value: string): string {

@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LOCAL_PROFILE_DRAFT, OPENROUTER_PROFILE_DRAFT } from '../translation'
 import { TranslationPane } from './TranslationPane'
 
 afterEach(cleanup)
@@ -23,6 +24,7 @@ function renderTranslation(
     onToneChange: vi.fn(),
     onCopy: vi.fn(),
     onRetry: vi.fn(),
+    onSetup: vi.fn(),
     ...overrides,
   }
 
@@ -57,6 +59,22 @@ describe('TranslationPane', () => {
 
     await user.click(screen.getByRole('button', { name: '意訳' }))
     expect(onIdiomaticChange).toHaveBeenCalledWith(true)
+  })
+
+  it('offers both setup choices, distinct from a failure, while no profile exists', async () => {
+    const user = userEvent.setup()
+    const { props } = renderTranslation({ translationStatus: 'setupRequired' })
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: '再試行' })).toBeNull()
+    expectAnnouncement('推論先の設定が必要です')
+
+    await user.click(screen.getByRole('button', { name: 'OpenRouter を使う' }))
+    expect(props.onSetup).toHaveBeenLastCalledWith(OPENROUTER_PROFILE_DRAFT)
+    await user.click(
+      screen.getByRole('button', { name: 'ローカルの llama.cpp を使う' }),
+    )
+    expect(props.onSetup).toHaveBeenLastCalledWith(LOCAL_PROFILE_DRAFT)
   })
 
   it('exposes the idiomatic toggle state to assistive technology', () => {
@@ -121,6 +139,7 @@ describe('TranslationPane', () => {
         onToneChange={vi.fn()}
         onCopy={vi.fn()}
         onRetry={vi.fn()}
+        onSetup={vi.fn()}
       />,
     )
     expect(screen.queryByRole('progressbar')).toBeNull()

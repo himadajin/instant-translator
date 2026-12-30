@@ -15,8 +15,9 @@ export type TranslationStatus =
   | 'auth-failed'
   | 'translation-failed'
 
+/** `unconfigured` means no profile is registered, so there is no target yet. */
 export type ConnectionStatus =
-  'checking' | 'ready' | 'unavailable' | 'auth-failed'
+  'unconfigured' | 'checking' | 'ready' | 'unavailable' | 'auth-failed'
 
 export type ChatMessage = {
   role: 'user'
@@ -60,7 +61,8 @@ export type WorkspaceSnapshot = {
 
 export type SessionSnapshot = WorkspaceSnapshot & {
   profiles: readonly Profile[]
-  selectedProfileId: string
+  /** Null exactly while no profile is registered. */
+  selectedProfileId: string | null
   /** Whether a cleared source is kept and the current source is still empty. */
   canRestoreCleared: boolean
 }
